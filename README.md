@@ -6,408 +6,164 @@
 
 An AI-powered observability workspace for Dynatrace that combines GitHub Copilot or Claude AI, the Dynatrace MCP server, dtctl, and the [dynatrace-for-ai](https://github.com/Dynatrace/dynatrace-for-ai) skills framework to accelerate incident triage, root cause analysis, and day-to-day observability workflows.
 
-> **What this gives you:** Ask AI natural language questions about your Dynatrace environment and get accurate, production-aware answers. All powered by verified domain knowledge, live API access, and pre-built investigation workflows.
-
-> **New here?** Start with [docs/ELI5.md](./docs/ELI5.md) for a quick setup, use [docs/PERMISSIONS.md](./docs/PERMISSIONS.md) to configure access, then read [docs/OVERVIEW.md](./docs/OVERVIEW.md) for the big-picture operating model.
+Ask natural language questions about your Dynatrace environment and get accurate, production-aware answers, backed by verified domain knowledge, live API access, and pre-built investigation workflows.
 
 ---
 
-## What's Inside
+## Why This Exists
 
-Recommended reading order: [docs/ELI5.md](./docs/ELI5.md) → [docs/PERMISSIONS.md](./docs/PERMISSIONS.md) → [docs/OVERVIEW.md](./docs/OVERVIEW.md) → [ARCHITECTURE.md](./ARCHITECTURE.md).
+Most teams already have the telemetry but still lose time during incidents. They are unsure where to start, DQL syntax and field names are easy to get wrong, investigations vary person to person, and the context lives in a few experts' heads. An AI assistant without Dynatrace knowledge makes this worse: it guesses field names (`log.level` instead of `loglevel`), writes queries that hit scan limits, and cannot see your data.
 
-```
-dynatrace-ai-dtctl-workspace/
-├── README.md                     # Setup guide and quick reference
-├── docs/
-│   ├── ELI5.md                   # Beginner-friendly 15-minute install guide
-│   ├── PERMISSIONS.md            # MCP permission profiles and authorization troubleshooting
-│   ├── PROMPT_CONTRACTS.md       # Per-prompt contracts validated by sync-upstream.sh
-│   ├── OVERVIEW.md               # Newcomer guide: purpose, value, and operating model
-│   └── CHEATSHEET.md             # Quick reference — workflows, outputs, dtctl, and key rules
-├── ARCHITECTURE.md               # How the workspace is built and how components connect
-├── CONTRIBUTING.md               # How to update skills, prompts, and MCP config
-├── CLAUDE.md                     # Auto-loaded session briefing for Claude Code
-├── llms.txt                      # Machine-readable workspace summary for LLMs
-├── setup.sh                      # First-time setup script
-├── scripts/sync-upstream.sh      # Verify or synchronize pinned upstream content
-├── upstream-sources.lock.json    # Immutable source revisions, mappings, inventories, and hashes
-├── upstream-patches/             # Explicit overlays applied to pinned upstream content
-├── LICENSE
-├── .gitignore
-├── .github/
-│   ├── copilot-instructions.md   # Auto-loaded session briefing for GitHub Copilot
-│   └── prompts/                  # 6 upstream investigation workflows
-│       ├── health-check.prompt.md
-│       ├── daily-standup.prompt.md
-│       ├── investigate-error.prompt.md
-│       ├── troubleshoot-problem.prompt.md
-│       ├── incident-response.prompt.md
-│       └── performance-regression.prompt.md
-├── .agents/skills/               # 39 Dynatrace domain skills
-├── .claude/
-│   ├── commands/                 # Slash command symlinks for Claude Code (CLI and plugin)
-│   └── skills/                   # Skill symlinks for Claude Code compatibility
-├── .mcp.json.template             # Checked-in template — setup.sh generates .mcp.json (gitignored) from this
-├── .vscode/
-│   ├── mcp.json.template          # Checked-in template — setup.sh generates mcp.json (gitignored) from this
-│   ├── extensions.json           # Recommended VS Code extensions
-│   └── settings.json             # Workspace editor settings
-```
+This workspace closes that gap with four parts that work together:
+
+| Part | Role | Where |
+|---|---|---|
+| Prompts | The workflow: what to do, in what order, with what guardrails | `.github/prompts/` |
+| Skills | The domain knowledge: correct DQL, fields, and patterns | `.agents/skills/` |
+| MCP server | Live, read-only access to your Dynatrace data | `.mcp.json`, `.vscode/mcp.json` |
+| dtctl | Resource lifecycle (notebooks, dashboards, workflows, settings) and DQL verification | terminal |
+
+When you run `/troubleshoot-problem`, the assistant starts from a concrete Davis problem, loads the relevant skills, gathers evidence in sequence, and returns likely root causes, impact, and next actions. The same investigation path runs the same way for anyone on the team. The output can also feed adjacent systems, for example a ServiceNow incident enriched with findings from `/troubleshoot-problem`.
+
+---
+
+## Requirements
 
 | Tool | Purpose |
 |---|---|
-| [VS Code](https://code.visualstudio.com/) | Editor with Copilot/Claude Chat |
-| [GitHub Copilot](https://github.com/features/copilot) | AI assistant (option 1) |
-| [Claude Code](https://claude.ai/code) | AI assistant (option 2) |
-| [dtctl](https://github.com/dynatrace-oss/dtctl) v0.45.0+ | Dynatrace open-source CLI for agents & humans to manage observability resources |
-| A Dynatrace environment | `https://YOUR_TENANT_ID.apps.dynatrace.com` with permission to create a **Platform Token** |
-
-You must use one AI assistant path: **GitHub Copilot** or **Claude Code**.
+| [Claude Code](https://claude.ai/code) or [GitHub Copilot](https://github.com/features/copilot) in [VS Code](https://code.visualstudio.com/) | The AI assistant. Use one or both. Claude Code also runs standalone in a terminal. |
+| [dtctl](https://github.com/dynatrace-oss/dtctl) v0.49.0+ | Dynatrace CLI. `setup.sh` checks the version and offers to install it. |
+| A Dynatrace environment | `https://YOUR_TENANT_ID.apps.dynatrace.com`, with permission to create a Platform Token |
+| `jq` | Needed by `scripts/sync-upstream.sh` |
 
 ---
 
 ## Setup
 
-### Choose Your Frontend
-
-This workspace works with:
-- **GitHub Copilot** via VS Code plugin (subscription required)
-- **Claude Code** via VS Code plugin (Claude Pro or Team required)
-- **Claude Code CLI** via the `claude` terminal command — no VS Code required
-
-All three receive the same skills, prompts, and MCP server access. `.github/copilot-instructions.md` is auto-loaded at the start of each Copilot session; `CLAUDE.md` is auto-loaded at the start of each Claude Code session (CLI or plugin).
-
-**Claude Code CLI users:** skip step 1 (VS Code extensions are not needed) and step 5 (no reload required). After cloning and running `setup.sh`, run `claude` from the workspace directory to start.
-
-### 1. Install VS Code extensions (VS Code users only)
-
-VS Code must be installed before running this step. Download from [code.visualstudio.com](https://code.visualstudio.com/) if not already present.
-
-```bash
-code --install-extension github.copilot \
-  --install-extension anthropic.claude-code
-```
-
-> `github.copilot-chat` is bundled with VS Code and does not need to be installed separately.
-
-If `code` is not found, run **Shell Command: Install 'code' command in PATH** from the VS Code Command Palette, then retry.
-
-Verify installed extensions:
-
-```bash
-code --list-extensions | grep -E "github.copilot|anthropic.claude-code"
-```
-
-### 2. Clone the workspace
+### 1. Clone and run setup
 
 ```bash
 git clone https://github.com/virtualrussel/dynatrace-ai-dtctl-workspace.git
 cd dynatrace-ai-dtctl-workspace
-```
-
-Continue in the cloned directory for setup.
-
-### 3. Configure your tenant and create a Platform Token
-
-Run the setup script:
-
-```bash
 bash setup.sh
 ```
 
-The script will:
-1. Check prerequisites (dtctl, jq, Claude CLI)
-2. Prompt for your Dynatrace environment URL (accepts `*.apps.dynatrace.com` and `*.sprint.apps.dynatracelabs.com`). On an already-configured clone, it detects a matching tenant from both generated MCP configs and lets you press Enter to keep it
-3. Let you choose a **Full read-only MCP** (recommended) or **Core incident analysis** permission profile and print its exact Platform Token scopes
-4. Prompt you to paste your Platform Token
-5. Generate `.vscode/mcp.json` and `.mcp.json` from templates
+`setup.sh` checks prerequisites (dtctl, jq, Claude CLI), asks for your tenant URL (`*.apps.dynatrace.com` or `*.sprint.apps.dynatracelabs.com`), lets you choose a **Full read-only MCP** (recommended) or **Core incident analysis** permission profile, and points you to that profile's Platform Token scopes. [docs/PERMISSIONS.md](./docs/PERMISSIONS.md) is the single source for the scope lists and what each profile enables.
 
-**Reconfiguring an existing clone:** re-running `bash setup.sh` is also how you rotate an expiring Platform Token. Press Enter at the tenant prompt to keep the tenant when both generated configs agree, or type a different tenant to regenerate both configs for it. If either config is missing, malformed, or points at a different tenant, setup requires the tenant explicitly.
+**Create a Platform Token:** in your tenant go to **Account Management**, **Identity & access management**, **Platform tokens**, then click the user profile link in the page description (not a "create" button) and **Generate new token**. Add the scopes listed in [docs/PERMISSIONS.md](./docs/PERMISSIONS.md) for your profile and copy the token.
 
-Tracked documentation intentionally keeps generic examples such as `YOUR_TENANT_ID.apps.dynatrace.com`. Tenant-specific values are written only to the generated, `.gitignore`'d MCP configs, so setup does not dirty the repository.
+### 2. Connect your assistant
 
-**To create a Platform Token:**
-1. Go to your Dynatrace tenant: `https://YOUR_TENANT_ID.apps.dynatrace.com`
-2. **Account Management** → **Identity & access management** → **Platform tokens**
-3. Click the **user profile link** shown in the page description (not a "create" button)
-4. Click **Generate new token**
-5. Add the scopes listed by `setup.sh`. Choose Full read-only MCP unless your administrator requires the smaller Core profile. See [docs/PERMISSIONS.md](./docs/PERMISSIONS.md) for capabilities, IAM and Grail requirements, and the current verification date.
-6. Copy the token — it looks like `dt0s16.ABC12345XYZ.••••••••`
-7. Paste it into `setup.sh` when prompted
+**Claude Code** reads the tenant and token from `DT_ENVIRONMENT` and `DT_PLATFORM_TOKEN`, which the checked-in `.mcp.json` references. `setup.sh` offers two ways to supply them:
 
-The token is stored in a `.gitignore`'d generated config file inside this workspace folder. No token is ever committed to git. Deleting the cloned folder removes the token completely.
-
-### 4. Authenticate dtctl
-
-`dtctl` is a hard requirement for this workspace — it provides terminal-level access to Dynatrace resources and is used for verification steps across multiple workflows. Before collecting tenant or token information, `setup.sh` verifies v0.45.0+ or offers to install it. Declining installation, an installer failure, an unavailable binary, or an unsupported version stops setup.
-
-After setup verifies the binary, authenticate dtctl independently:
+- **Local settings (default):** `setup.sh` prompts for the token once and writes both values to `.claude/settings.local.json` (mode `600`, `.gitignore`'d). Nothing else to configure, and the values apply only inside this workspace. Requires `jq`.
+- **Environment variables:** export them yourself from your shell profile, then start `claude` from the workspace directory. No token is written to the workspace.
 
 ```bash
-# Local desktop (macOS/Windows/Linux with keyring): OAuth login
-dtctl auth login --context production \
-  --environment "https://YOUR_TENANT_ID.apps.dynatrace.com"
+export DT_ENVIRONMENT="https://YOUR_TENANT_ID.apps.dynatrace.com"
+export DT_PLATFORM_TOKEN="<your Platform Token>"
+```
 
-# GitHub Codespaces / CI: token-based auth
-dtctl config set-context production \
-  --environment "https://YOUR_TENANT_ID.apps.dynatrace.com" \
-  --token-ref production-token
+Enter the token only at the `setup.sh` prompt or in your own shell, never in a chat with the assistant. If `claude mcp list` shows `INVALID_CONFIG: 'url' is not a valid URL`, `DT_ENVIRONMENT` is not set where `claude` started. An unset `DT_PLATFORM_TOKEN` is sent as literal text and fails with a `401`. A fresh clone shows `dynatrace-mcp` as "Pending approval" in `claude mcp list` until you approve it once in an interactive `claude` session. That is Claude Code's own trust step for any new project's `.mcp.json`.
+
+**GitHub Copilot (VS Code)** reads `.vscode/mcp.json`, which `setup.sh` generates from `.vscode/mcp.json.template` if you answer yes to the VS Code prompt. That file holds your token, is mode `600`, and is `.gitignore`'d. Install the extensions, then open the folder (or run **Developer: Reload Window** if it is already open):
+
+```bash
+code --install-extension github.copilot --install-extension anthropic.claude-code
+```
+
+To rotate a token, re-run `bash setup.sh` (or change `DT_PLATFORM_TOKEN` if you use environment variables). Never hand-edit the generated `.vscode/mcp.json`; change the template and regenerate.
+
+### 3. Authenticate dtctl
+
+```bash
+# Desktop with a keyring: OAuth login
+dtctl auth login --context production --environment "https://YOUR_TENANT_ID.apps.dynatrace.com"
+
+# Codespaces, CI, or a keyring error: token-based
+dtctl config set-context production --environment "https://YOUR_TENANT_ID.apps.dynatrace.com" --token-ref production-token
 dtctl config set-credentials production-token --token <YOUR_PLATFORM_TOKEN>
 
-# Verify
 dtctl doctor
 ```
 
-When `dtctl doctor` reports pass, you are connected. On platform tokens in v0.27.0+, a warning about user identity may appear and is expected.
+When `dtctl doctor` passes, you are connected.
 
-If using token-based auth: create your platform token in Dynatrace: **Identity & Access Management** → **Access Tokens** → **Generate new token** → **Platform token**.
+### 4. Verify
 
-If OAuth fails with a keyring error (for example, `dbus-launch` not found), use the token-based method above.
-
-### 5. Open or refresh VS Code (VS Code users only)
-
-If this is your first time opening the workspace in VS Code, use **File → Open Folder** and select this repository directory.
-
-If the workspace is already open in VS Code, press `Cmd/Ctrl+Shift+P` → `Developer: Reload Window`.
-
-### 6. Verify the connection
-
-**GitHub Copilot users:** In Copilot Chat, type:
+In your assistant, run `/health-check`, or ask:
 
 ```
 Using the dynatrace-mcp server, list the top 5 services by request volume in the last hour
 ```
 
-**Claude Code users:** In Claude Code (VS Code plugin or CLI), type the same query or use `/health-check` for a guided workflow.
-
-> **Claude Code CLI, first run in a new clone:** Claude Code requires a one-time approval before it will connect to a project-scoped MCP server it hasn't seen before. Run `claude` and check `claude mcp list` — a fresh clone shows `dynatrace-mcp` as **"Pending approval (run `claude` to approve)"** until you approve it interactively in the session. This is expected; it's Claude Code's own trust mechanism for any new project's `.mcp.json`, not specific to this workspace.
-
-If you see a table of services with request counts — you are live.
-
-If you get no results or an error:
-- Check that `dtctl doctor` passes
-- Verify the workspace was opened or refreshed in VS Code after setup
-- **Claude Code CLI:** run `claude mcp list` — if `dynatrace-mcp` shows "Pending approval," start `claude` and approve it
-- For a `401` or `403`, use [docs/PERMISSIONS.md](./docs/PERMISSIONS.md) to check the tool's Platform Token scope, assigned identity IAM permissions, and Grail policies. Authorization failures do not mean the tenant has no telemetry.
-- See [ARCHITECTURE.md](./ARCHITECTURE.md) for how the components connect
-
----
-
-## Skills
-
-Skills are domain knowledge files that teach the AI assistant how Dynatrace works — correct DQL syntax, field names, query patterns, and investigation workflows. They load automatically when relevant.
-
-Skills follow the [Agent Skills specification](https://agentskills.io/specification) and use progressive disclosure:
-
-1. Catalog: Agents load only `name` + `description` (~100 tokens per skill) to know what's available.
-2. Instructions: When relevant, the full `SKILL.md` is loaded (<5000 tokens).
-3. Resources: Detailed reference files in `references/` are loaded on demand.
-
-### DQL & Query Language
-
-| Skill | What It Covers |
-|---|---|
-| `dt-dql-essentials` | DQL syntax, common pitfalls, query patterns — **load before any DQL** |
-
-### Observability
-
-| Skill | What It Covers |
-|---|---|
-| `dt-obs-services` | RED metrics, SLA tracking, runtime-specific monitoring (Java, .NET, Node.js, Python, PHP, Go) |
-| `dt-obs-frontends` | RUM, Web Vitals, user sessions, mobile crashes |
-| `dt-obs-tracing` | Distributed traces, spans, failure detection, log correlation |
-| `dt-obs-hosts` | Host and process metrics, CPU, memory, disk, containers |
-| `dt-obs-kubernetes` | Pods, workloads, nodes, labels, ingress, PVCs |
-| `dt-obs-aws` | EC2, RDS, Lambda, ECS/EKS, VPC, cost optimization |
-| `dt-obs-azure` | Azure VMs, AKS, SQL, storage, networking, serverless, cost optimization |
-| `dt-obs-gcp` | Compute Engine, GKE, Cloud Run, Pub/Sub, VPC, IAM, resource management |
-| `dt-obs-network-devices` | SNMP-monitored network devices (switches, routers, firewalls, load balancers) — topology, device/interface metrics, SNMP trap and syslog analysis |
-| `dt-obs-network-flows` | Network flow analysis across OneAgent flows, NetFlow/IPFIX/sFlow, and cloud VPC flow logs — top talkers, communication dependencies, connection health |
-| `dt-obs-logs` | Log queries, filtering, pattern analysis, error classification |
-| `dt-obs-problems` | Davis Problems, root cause analysis, impact assessment |
-| `dt-obs-predictive-analytics` | Forecasting, trend detection, anomaly identification, capacity planning |
-| `dt-alerting` | Anomaly detector setup, alert event history, problem denoising, workflow notifications |
-| `dt-obs-genai` | LLM/GenAI observability — golden signals, token/cost analytics, agent signals, conversation analytics, guardrails, evaluations |
-| `dt-obs-log-semantic-mapping` | Suggest and validate semantic dictionary mappings for audit log integrations |
-| `dt-obs-ext-monitors` | Ingest 3rd-party test/monitor results into Grail via the platform events ingest API |
-| `dt-obs-extensions` | Extension monitoring configuration status, error codes, and troubleshooting |
-
-### Security
-
-| Skill | What It Covers |
-|---|---|
-| `dt-sec-insights` | Security events — vulnerabilities (RVA/RAP), MITRE ATT&CK detections, posture findings (KSPM/CSPM/VSPM) |
-| `dt-sec-semantic-mapping` | Suggest and validate semantic dictionary mappings for new security integrations |
-| `dt-sec-contextualization` | Resolve security signals/IoC matches to runtime entities across topology levels |
-| `dt-sec-ioc-hunting` | Hunt threat-intel indicators of compromise across logs and spans with a threat-exposure score |
-| `dt-obs-compliance-assistant` | EU DORA compliance posture — compliance score, CIF health, incident lifecycle, and ICT risk inputs |
-
-### Mobile Instrumentation
-
-| Skill | What It Covers |
-|---|---|
-| `dt-setup-android` | Instrument Android projects with the Dynatrace Mobile Agent |
-| `dt-setup-flutter` | Integrate the Dynatrace Flutter Plugin |
-| `dt-setup-ios` | Set up the Dynatrace iOS SDK via Swift Package Manager |
-| `dt-setup-react-native` | Integrate the Dynatrace React Native Plugin (bare RN and Expo) |
-| `dt-setup-openinference-migration` | Migrate from Traceloop/OpenLLMetry to OpenInference with OTel GenAI semconv enabled |
-| `dt-setup-genai` | Instrument Python/TypeScript GenAI apps to emit OTel gen_ai.* spans (detect, instrument, enrich, validate) |
-
-### Agent Deployment
-
-| Skill | What It Covers |
-|---|---|
-| `dt-setup-oneagent` | Reference knowledge for installing/uninstalling OneAgent across VM/server, Kubernetes, AWS Lambda, Windows, remote Linux/EC2 over SSH, and Azure |
-
-### Platform
-
-| Skill | What It Covers |
-|---|---|
-| `dt-app-dashboards` | Dashboard JSON creation and modification |
-| `dt-app-notebooks` | Notebook creation and analytics workflows |
-| `dt-obs-analytics` | Analyze dashboards/notebooks with Davis analyzers (anomaly detection, novelty, correlation) |
-| `dt-js-runtime` | Dynatrace server-side JS runtime — function contract, SDK catalog, fetch, limits |
-| `dt-platform-costs` | DPS billing and usage analysis — cost breakdown, spend ranking, chargeback, entity drill-down |
-
-### Migration
-
-| Skill | What It Covers |
-|---|---|
-| `dt-migration` | Classic entity DQL → Smartscape migration |
-| `dt-upgrade` | Classic/2nd-gen to 3rd-gen upgrade: readiness, migration actions, cloud integration cutover |
-
-### CLI
-
-| Skill | What It Covers |
-|---|---|
-| `dtctl` | CLI commands for managing Dynatrace resources from the terminal |
+A table of services means you are live. If you get nothing or an error, check that `dtctl doctor` passes and, for Claude Code, run `claude mcp list`. A `401` or `403` is an authorization failure, not proof that no telemetry exists. Use [docs/PERMISSIONS.md](./docs/PERMISSIONS.md) to check token scopes, identity IAM, and Grail policies.
 
 ---
 
 ## Prompts
 
-Prompts are pre-built investigation workflows available as slash commands.
+Slash commands for pre-built investigations. All clients use `/command-name`.
 
-All three clients use `/command-name`. The prompt files are sourced from:
-- `.github/prompts/` — used by GitHub Copilot
-- `.claude/commands/` — used by Claude Code (CLI and VS Code plugin), symlinked to `.github/prompts/`
-
-| Prompt | When to Use |
+| Prompt | When to use |
 |---|---|
-| `/health-check` | Routine service health — performance, problems, deployments, vulnerabilities |
-| `/daily-standup` | Morning team report across multiple services with today vs yesterday comparison |
-| `/investigate-error` | "Something is wrong with this service" — error-focused investigation |
-| `/troubleshoot-problem` | Deep 7-step investigation into a specific Dynatrace problem |
-| `/incident-response` | Full production incident triage — all active problems, prioritized by business impact |
-| `/performance-regression` | Did my deployment cause a slowdown? Before vs after comparison with trace analysis |
+| `/health-check` | Routine service health: performance, problems, deployments, vulnerabilities |
+| `/daily-standup` | Morning report across services, today vs yesterday |
+| `/investigate-error` | "Something is wrong with this service" |
+| `/troubleshoot-problem` | Deep 7-step investigation of a specific Dynatrace problem |
+| `/incident-response` | Triage of all active problems, ranked by business impact |
+| `/performance-regression` | Did my deployment cause a slowdown? Before vs after |
 
-### Investigation Workflow
+Prompts chain as an investigation deepens: `/daily-standup`, then `/health-check`, then `/investigate-error`, then `/troubleshoot-problem`. For live incidents, go straight to `/incident-response`. [docs/CHEATSHEET.md](./docs/CHEATSHEET.md) has the full workflow picker, dtctl reference, and operational rules.
 
-The prompts follow a structured drill-down pattern:
-
-```
-/daily-standup           →  spot anomalies across services
-  → /health-check        →  confirm which service has issues
-    → /investigate-error →  find the root cause
-      → /troubleshoot-problem →  deep-dive a specific problem
-```
-
-### Resource Lifecycle
-
-The MCP server provides supported live analysis and document lookup tools. It does not create or update notebooks, dashboards, workflows, or settings. For those resources, skills provide domain structure and dtctl performs the lifecycle operation.
-
-| Resource | Domain guidance | Read or inspect | Create, update, or execute |
-|---|---|---|---|
-| Notebooks | `dt-app-notebooks` | `dtctl get notebook <id>` | Validate queries, download first when updating, then `dtctl apply` |
-| Dashboards | `dt-app-dashboards` | `dtctl get dashboard <id>` | `dtctl apply` |
-| Workflows | `dt-alerting` for notification design | `dtctl get` / `dtctl describe` | `dtctl apply` / `dtctl exec workflow --input` |
-| Settings | Relevant domain skill | Discover schema and inspect current objects with dtctl | Use `--validate-only`, obtain approval, then create/edit/delete with dtctl |
+**The investigation rule:** start incident, error, and known-problem investigations with Davis Problems, so the affected entities and timeframe come from evidence. Log and span queries always need an entity scope and a bounded timeframe, or they can hit the 500GB scan limit. Routine bounded metric, inventory, deployment-comparison, and document queries need no problem first.
 
 ---
 
-## Key Concepts
+## Skills
 
-### Why Skills Matter
+Skills teach the assistant how Dynatrace works. They load automatically when relevant, in three tiers: a catalog of names and descriptions (about 100 tokens each), the full `SKILL.md` on demand, and `references/` files only when needed. The complete list with descriptions is the skills table in [CLAUDE.md](./CLAUDE.md). The inventory pinned to upstream is in `upstream-sources.lock.json`.
 
-The AI assistant without skills will guess DQL syntax and will likely get it wrong. For example, it might use `event.status == "OPEN"` (doesn't exist) instead of `event.status == "ACTIVE"`, or `log.level` instead of `loglevel`. The skills encode the corrections for known failure modes before the AI assistant writes a single query.
-
-### How MCP Works
-
-The Dynatrace MCP server gives the AI assistant live API access to your environment. When you run `/health-check`, it calls the MCP server to execute real DQL queries and return live data. Not cached or synthetic results.
-
-### The Investigation Rule
-
-Start incident, error, and known-problem investigations with Davis Problems so the affected entities and timeframe come from concrete evidence. Log and span queries always need an entity scope and bounded timeframe; otherwise high-volume searches can hit Dynatrace's 500GB scan limit. Routine bounded metric, inventory, known-entity, deployment-comparison, and document queries can run without a Davis Problem.
-
-### MCP Configuration Files
-
-This workspace uses **template files** to generate MCP configuration. The generated config files are `.gitignore`'d — they contain your Platform Token and are never committed to git.
-
-| File | Purpose |
-|---|---|
-| `.vscode/mcp.json.template` | Checked-in template with placeholders. `setup.sh` generates `.vscode/mcp.json` from this. |
-| `.mcp.json.template` | Checked-in template with placeholders. `setup.sh` generates `.mcp.json` from this. |
-| `.vscode/mcp.json` | Generated by `setup.sh`; contains your actual tenant URL and Platform Token; `.gitignore`'d |
-| `.mcp.json` | Generated by `setup.sh` for Claude Code CLI; contains your actual tenant URL and Platform Token; `.gitignore`'d |
-
-**Never hand-edit the generated `.vscode/mcp.json` or `.mcp.json` files.** Instead:
-1. Edit the `.template` files if you need to make permanent changes to the structure
-2. Re-run `setup.sh` to regenerate the live config with a fresh token (useful for Platform Token rotation)
-
-The committed templates use `YOUR_TENANT_DOMAIN` and `YOUR_PLATFORM_TOKEN` placeholders. Users should always run `bash setup.sh` to replace them in both generated files, set mode `600`, and keep the two client configurations aligned. Maintainers changing the template structure should follow [Updating MCP Configuration](./CONTRIBUTING.md#updating-mcp-configuration).
+Without skills, the assistant guesses, for example `event.status == "OPEN"` (it does not exist) instead of `"ACTIVE"`. The skills encode those corrections before it writes a query.
 
 ---
 
-## dtctl CLI
+## Resource Lifecycle
 
-[dtctl](https://github.com/dynatrace-oss/dtctl) is a kubectl-style CLI for Dynatrace that complements this workspace — giving you terminal-level access to run DQL queries, manage workflows, verify notebooks, and more.
-
-```bash
-# macOS / Linux — direct install (no package manager required)
-curl -fsSL https://raw.githubusercontent.com/dynatrace-oss/dtctl/main/install.sh | bash
-
-# OAuth login
-dtctl auth login --context production \
-  --environment "https://YOUR_TENANT_ID.apps.dynatrace.com"
-
-# Verify
-dtctl doctor
-
-# Example commands
-dtctl get workflows
-dtctl get notebooks
-dtctl query --client-context "workspace-quick-check" 'fetch dt.davis.problems | filter event.status == "ACTIVE" | limit 5'
-dtctl verify query --client-context "workspace-quick-check" 'fetch dt.davis.problems | limit 5'
-```
+The MCP server provides live analysis and document lookup. It does not create or update notebooks, dashboards, workflows, or settings. Skills provide the structure, and dtctl performs the change. See [ARCHITECTURE.md](./ARCHITECTURE.md#resource-ownership) for the routing table.
 
 ---
 
 ## Keeping Up to Date
 
-```bash
-# Confirm skills, prompts, dtctl overlays, and Claude links match the lock
-bash scripts/sync-upstream.sh verify
+Skills, prompts, and the dtctl skill are pinned to immutable upstream commits in `upstream-sources.lock.json`.
 
-# Restore imported content from the immutable revisions in the lock
-bash scripts/sync-upstream.sh sync
+```bash
+bash scripts/sync-upstream.sh verify   # offline drift and link check
+bash scripts/sync-upstream.sh sync     # restore content from the locked revisions
 ```
 
-Maintainers updating an upstream revision or MCP template should use the reviewed procedures in [CONTRIBUTING.md](./CONTRIBUTING.md). Generated `.vscode/mcp.json` and `.mcp.json` files contain credentials and must never be staged.
+Maintainers updating an upstream revision should follow [CONTRIBUTING.md](./CONTRIBUTING.md). Never stage `.vscode/mcp.json`; it contains a token.
+
+---
+
+## Known Limitations
+
+- **Copilot skill discovery is unverified.** GitHub lists `.github/skills`, `.claude/skills`, and `.agents/skills` as Copilot project locations, but which one each Copilot surface reads, and whether it follows symlinks, is not documented. Skills here live in `.agents/skills/` and are reached by Claude Code through a symlink.
+- **Windows needs symlink support.** The repo tracks seven symlinks (`.claude/skills` and the six files in `.claude/commands`). On Windows, use WSL, or enable Developer Mode and run `git config core.symlinks true` before cloning, otherwise they check out as plain text files and Claude Code finds no skills or commands. `setup.sh` is bash-only, and its automatic dtctl install supports macOS and Linux.
+- **Some vendored skills lag dtctl.** Skills are imported unmodified, so a few use pre-v0.48.0 dtctl syntax (for example `dtctl get hub-extensions --filter` in `dt-upgrade`, now `--search`). The dtctl skill and `docs/CHEATSHEET.md` have the current spellings.
 
 ---
 
 ## Related Resources
 
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — How the workspace components connect
-- [docs/ELI5.md](./docs/ELI5.md) — Beginner-friendly 15-minute quick start
-- [docs/PERMISSIONS.md](./docs/PERMISSIONS.md) — MCP permission profiles, capability map, and authorization troubleshooting
-- [docs/CHEATSHEET.md](./docs/CHEATSHEET.md) — Workflow picker and operational quick reference
-- [docs/OVERVIEW.md](./docs/OVERVIEW.md) — Business and operator-oriented purpose guide
-- [dynatrace-for-ai](https://github.com/Dynatrace/dynatrace-for-ai) — Skills and prompts source repo
-- [dtctl](https://github.com/dynatrace-oss/dtctl) — Dynatrace CLI for humans and AI agents
-- [Dynatrace MCP Server](https://docs.dynatrace.com/docs/shortlink/dynatrace-mcp-server) — Official MCP server docs
-- [Agent Skills spec](https://agentskills.io) — The open standard this workspace follows
+- [ARCHITECTURE.md](./ARCHITECTURE.md): how the components connect
+- [docs/PERMISSIONS.md](./docs/PERMISSIONS.md): MCP permission profiles and authorization troubleshooting
+- [docs/CHEATSHEET.md](./docs/CHEATSHEET.md): workflow picker and operational quick reference
+- [dynatrace-for-ai](https://github.com/Dynatrace/dynatrace-for-ai): skills and prompts source
+- [dtctl](https://github.com/dynatrace-oss/dtctl): Dynatrace CLI for humans and AI agents
+- [Dynatrace MCP Server](https://docs.dynatrace.com/docs/shortlink/dynatrace-mcp-server): official docs
+- [Agent Skills spec](https://agentskills.io): the open standard the skills follow
 
 ---
 

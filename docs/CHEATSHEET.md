@@ -105,7 +105,7 @@ Use **Full read-only MCP** by default. Choose **Core incident analysis** only wh
 | Run a DQL query | `dtctl query --client-context "workspace-quick-check" 'fetch dt.davis.problems \| filter event.status == "ACTIVE"'` |
 | Verify DQL syntax only | `dtctl verify query --client-context "workspace-quick-check" 'fetch dt.davis.problems \| limit 5'` |
 | List workflows | `dtctl get workflows` |
-| Execute a workflow | `dtctl exec workflow <id> --input '{"key":"value"}'` |
+| Execute a workflow (waits for the result; v0.48.0+) | `dtctl exec workflow <id> --input '{"key":"value"}'` (add `--no-wait` to return immediately) |
 | List notebooks | `dtctl get notebooks` |
 | Fetch a notebook for update | `dtctl get notebook <id> -o json --plain > notebook.json` |
 | Preview a notebook deployment | `dtctl apply -f notebook.json --dry-run` |
@@ -146,6 +146,12 @@ Use **Full read-only MCP** by default. Choose **Core incident analysis** only wh
 - OAuth scopes (v0.44.0): `dtctl auth login` now requests `storage:profiles:read` and `environment-api:dashboard-3rdgen-migration:execute`. Existing OAuth sessions must run `dtctl auth login` again to pick them up; platform tokens are unaffected.
 
 - App actions (v0.45.0, development tier): `dtctl get actions` and `dtctl describe action <app-id>:<action-name>` list the actions installed apps declare. They are off by default; enable with `DTCTL_DEVELOPMENT=actions` or `dtctl config set development.actions on`, and only when the user asks.
+
+- Breaking changes (v0.48.0): `exec workflow` waits for the run and exits with its result (`--no-wait` for the old behavior; `--wait` is gone). Command-line mistakes exit 2, and exit 1 means the command ran and failed. Durations take units (`--timeout 5m`, not `300`). Substring search on `get workflows|users|groups|hub-extensions` is `--search`, not `--filter`. Cloud flags are kebab-case (`--role-arn`, `--feature-sets`, `--client-secret`, `--locations`). `diff -o json-patch` is `diff --format json-patch`. `-o yaml` uses the JSON field names. Agent mode prints one JSON envelope on every command (use `--no-agent` for plain values). Set `DTCTL_NO_DEPRECATED=1` to find deprecated flags in your scripts (`--name` as a cloud-monitoring selector is removed in v0.50.0).
+
+- New in v0.46.0 to v0.49.0: `exec profiling hotspots|memory <PROCESS-xxx>` for code-level hotspots (experimental, window at most 2h); `share document --environment link|public`; `--admin-access` for workflows and settings owned by other users (experimental; use only when the user asks); `.md` files upload as markdown documents; `exec function --sdk-major-versions`; `inventory --max-result-bytes`; `get runtime-type-definitions`. A cancelled query now exits non-zero, a config file that fails to load is never overwritten, and logging in again keeps a context's safety level.
+
+- Claude Code plugin (v0.49.0+): each release ships `dtctl-plugin.zip` (`https://github.com/Dynatrace/dtctl/releases/latest/download/dtctl-plugin.zip`) with the binary and skill. This workspace installs dtctl via `setup.sh` and vendors the skill instead.
 
 The AI workflows and dtctl point at the same environment — use MCP for supported investigation and dtctl for resource lifecycle operations and verification.
 
@@ -198,11 +204,11 @@ These work well when you're not sure which workflow to reach for:
 
 MCP server: `dynatrace-mcp` → `https://YOUR_TENANT_ID.apps.dynatrace.com/platform-reserved/mcp-gateway/v0.1/servers/dynatrace-mcp/mcp`
 
-Run `bash setup.sh` on first use to configure your tenant URL and Platform Token. The script generates `.vscode/mcp.json` and `.mcp.json` (both `.gitignore`'d; never commit).
+Run `bash setup.sh` on first use to configure your tenant and see the Platform Token scopes to grant.
 
-To rotate your Platform Token or change tenants, re-run `bash setup.sh` — it will regenerate the config files with a fresh token.
+**Claude Code:** the checked-in `.mcp.json` reads `DT_ENVIRONMENT` (with `https://`) and `DT_PLATFORM_TOKEN`. `setup.sh` stores them in the gitignored `.claude/settings.local.json` by default, or you can export them in your shell. Re-run `setup.sh` to rotate. `INVALID_CONFIG: 'url' is not a valid URL` means `DT_ENVIRONMENT` is not set where `claude` started. Never paste a token into the chat.
 
-**Claude Code CLI:** run `claude` from the workspace directory — MCP config is loaded from `.mcp.json` automatically.
+**VS Code / Copilot:** `setup.sh` generates `.vscode/mcp.json` (`.gitignore`'d; never commit) from the template. Re-run it to rotate the token or change tenants.
 
 ---
 

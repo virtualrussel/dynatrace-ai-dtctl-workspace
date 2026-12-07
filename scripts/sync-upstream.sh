@@ -136,7 +136,7 @@ sync_locked() {
 
   candidate_lock="$work_dir/upstream-sources.lock.json"
   mkdir -p "$candidate/.agents/skills" "$candidate/.github/prompts" \
-    "$candidate/.claude/skills" "$candidate/.claude/commands"
+    "$candidate/.claude/commands"
   fetch_import "dynatrace-for-ai-skills" "$skills_checkout"
   fetch_import "dynatrace-for-ai-prompts" "$prompts_checkout"
   fetch_import "dtctl-skill" "$dtctl_checkout"
@@ -203,10 +203,7 @@ sync_locked() {
   fi
 
   LOCK_FILE=$candidate_lock
-  while IFS= read -r skill; do
-    ln -s "../../.agents/skills/$skill" "$candidate/.claude/skills/$skill"
-  done < <(jq -r '.imports[] | select(.id == "dynatrace-for-ai-skills") | .inventory[]' "$LOCK_FILE")
-  ln -s "../../.agents/skills/dtctl" "$candidate/.claude/skills/dtctl"
+  ln -s "../.agents/skills" "$candidate/.claude/skills"
   while IFS= read -r prompt_destination; do
     ln -s "../../.github/prompts/$prompt_destination" \
       "$candidate/.claude/commands/${prompt_destination%.prompt.md}.md"
@@ -214,7 +211,7 @@ sync_locked() {
 
   if diff -qr "$candidate/.agents/skills" "$ROOT_DIR/.agents/skills" >/dev/null \
     && diff -qr "$candidate/.github/prompts" "$ROOT_DIR/.github/prompts" >/dev/null \
-    && diff -qr "$candidate/.claude/skills" "$ROOT_DIR/.claude/skills" >/dev/null \
+    && [[ $(readlink "$ROOT_DIR/.claude/skills" 2>/dev/null) == "../.agents/skills" ]] \
     && diff -qr "$candidate/.claude/commands" "$ROOT_DIR/.claude/commands" >/dev/null \
     && cmp -s "$candidate_lock" "$original_lock"; then
     LOCK_FILE=$original_lock
@@ -225,7 +222,8 @@ sync_locked() {
   echo "Import changes to be synchronized:"
   diff -qr "$ROOT_DIR/.agents/skills" "$candidate/.agents/skills" || true
   diff -qr "$ROOT_DIR/.github/prompts" "$candidate/.github/prompts" || true
-  diff -qr "$ROOT_DIR/.claude/skills" "$candidate/.claude/skills" || true
+  [[ $(readlink "$ROOT_DIR/.claude/skills" 2>/dev/null) == "../.agents/skills" ]] \
+    || echo ".claude/skills will be replaced by a single link to ../.agents/skills"
   diff -qr "$ROOT_DIR/.claude/commands" "$candidate/.claude/commands" || true
 
   mkdir -p "$backup/.agents" "$backup/.github" "$backup/.claude"
@@ -279,16 +277,15 @@ verify() {
     || fail "dtctl-skill patch declared by the lock file is missing"
   assert_hash "dtctl-skill" "$ROOT_DIR/.agents/skills/dtctl"
 
-  while IFS= read -r skill; do
-    assert_link "$ROOT_DIR/.claude/skills/$skill" "../../.agents/skills/$skill"
-  done < <(jq -r '.imports[] | select(.id == "dynatrace-for-ai-skills") | .inventory[]' "$LOCK_FILE")
+  assert_link "$ROOT_DIR/.claude/skills" "../.agents/skills"
 
   while IFS= read -r prompt; do
     prompt_name=${prompt%.prompt.md}
     assert_link "$ROOT_DIR/.claude/commands/$prompt_name.md" "../../.github/prompts/$prompt"
   done < <(jq -r '.imports[] | select(.id == "dynatrace-for-ai-prompts") | .files[].destination' "$LOCK_FILE")
 
-  assert_link "$ROOT_DIR/.claude/skills/dtctl" "../../.agents/skills/dtctl"
+  [[ -e "$ROOT_DIR/.claude/skills/dtctl/SKILL.md" ]] \
+    || fail ".claude/skills does not resolve to the dtctl skill"
   assert_prompt_contracts
 
   echo "Upstream imports and compatibility links match $LOCK_FILE"

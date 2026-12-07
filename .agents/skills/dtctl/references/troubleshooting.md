@@ -2,14 +2,14 @@
 
 ## Installation
 
-Install from https://github.com/dynatrace-oss/dtctl. Verify with `dtctl version`.
+Install from https://github.com/Dynatrace/dtctl. Verify with `dtctl version`.
 
 ```bash
 ARCH=$(uname -m | sed 's/x86_64/amd64/; s/arm64/arm64/')
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')
-TAG=$(curl -s -I -L https://github.com/dynatrace-oss/dtctl/releases/latest | tr -d '\r' | awk -F/ '/^location: /{print $NF}' | tail -n1)
+TAG=$(curl -s -I -L https://github.com/Dynatrace/dtctl/releases/latest | tr -d '\r' | awk -F/ '/^location: /{print $NF}' | tail -n1)
 TARBALL="dtctl_${TAG#v}_${OS}_${ARCH}.tar.gz"
-URL="https://github.com/dynatrace-oss/dtctl/releases/download/${TAG}/${TARBALL}"
+URL="https://github.com/Dynatrace/dtctl/releases/download/${TAG}/${TARBALL}"
 mkdir -p /tmp/dtctl && cd /tmp/dtctl
 curl -L "$URL" -o "$TARBALL"
 tar -xzf "$TARBALL"
@@ -106,12 +106,8 @@ dtctl config set-credentials "my-token" --token "$TOKEN"
 # Check auth context (token type, not identity)
 dtctl auth status --plain
 
-# Check permissions
-dtctl auth can-i <verb> <resource>
-
-# Preflight required scopes before running the command — catches a scope gap
-# before a mid-task 403, rather than after
-dtctl <verb> <resource> --check-scopes
+# Check the token's scopes for a command without running it
+dtctl <verb> <resource> [args] --check-scopes
 dtctl commands "<verb> <resource>" --required-scopes
 ```
 
@@ -120,7 +116,7 @@ dtctl commands "<verb> <resource>" --required-scopes
 > token or read-scoped platform token returns a spurious 403 here even though read
 > access works. Confirm connectivity with a real `dtctl get`/`dtctl query`.
 
-As of v0.39.0, a 403 on `lookup`, connections, or anomaly detectors names the actual reason instead of a bare 403 — distinguishing "the OAuth scope was not granted" from "the scope is granted but no IAM policy allows it on this object" (different problems, different fixes).
+A 403 on `lookup`, connections, or anomaly detectors names the actual reason instead of a bare 403, distinguishing "the OAuth scope was not granted" from "the scope is granted but no IAM policy allows it on this object" (different problems, different fixes).
 
 ### 400 Errors Include Details
 When the API rejects a request with 400, dtctl appends `error.details` (field paths and constraint violations) after the generic top-level message:

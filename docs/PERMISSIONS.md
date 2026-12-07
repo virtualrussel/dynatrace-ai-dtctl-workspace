@@ -22,7 +22,7 @@ A selected token scope never grants more access than the assigned identity alrea
 
 ## Full Read-Only MCP
 
-This profile follows the official Dynatrace MCP all-tools permission list, verified July 21, 2026. It contains no write, delete, or share scopes.
+This profile matches the "all MCP tools" permission list on the [official Dynatrace MCP page](https://docs.dynatrace.com/docs/dynatrace-intelligence/dynatrace-mcp), compared scope by scope on December 7, 2026 against the page version updated November 9, 2026 (24 scopes, identical). It contains no write, delete, or share scopes. This section is the single source for the list: `setup.sh` points here instead of repeating it.
 
 ```text
 ai:operator:execute
@@ -53,7 +53,7 @@ storage:user.replays:read
 
 ## Core Incident Analysis
 
-This smaller profile supports the six bundled prompts: daily standup, health check, incident response, error investigation, performance regression, and problem troubleshooting.
+This smaller profile supports the six bundled prompts: daily standup, health check, incident response, error investigation, performance regression, and problem troubleshooting. This profile is this workspace's own subset, not a profile Dynatrace defines. It was derived from the per-tool scope requirements, and the delta from the Full profile is in the Capability Map below. On December 7, 2026 the Dynatrace page's per-tool scope table could not be retrieved, so this subset is not independently re-verified against the current docs. Treat it as unverified until it is re-checked.
 
 ```text
 ai:operator:execute
@@ -107,7 +107,7 @@ This is not part of either standard Platform Token profile. Grant it only when t
 
 Neither MCP profile above grants write access. `dt-obs-ext-monitors` calls the platform events ingest API (`platform/ingest/custom/events/`) directly — not through an MCP tool — and needs its own token with the `openpipeline:events.custom:ingest` scope (classic API tokens use `openpipeline.events.custom`).
 
-Rotating or regenerating your Platform Token via `setup.sh` does not provision this scope; it only manages the read-only MCP token. If a request from this skill returns a `403`, check that you created a separate, correctly-scoped token for it before following the general troubleshooting steps below.
+Rotating your Platform Token (re-run `setup.sh`, or change `DT_PLATFORM_TOKEN` if you use environment variables) does not provision this scope; it only manages the read-only MCP token. If a request from this skill returns a `403`, check that you created a separate, correctly-scoped token for it before following the general troubleshooting steps below.
 
 ## dtctl Permissions Are Separate
 
@@ -120,7 +120,9 @@ dtctl commands <resource> --required-scopes
 dtctl <verb> <resource> --check-scopes
 ```
 
-Authenticate dtctl independently with OAuth or a token-backed context. Use `--validate-only` where supported and obtain approval before mutations.
+Authenticate dtctl independently with OAuth or a token-backed context. The MCP Platform Token does not authenticate dtctl, and `setup.sh` does not log you in. Run `dtctl auth login --context <name> --environment <url>` once and confirm with `dtctl auth whoami` and `dtctl doctor`. Until then dtctl fails with `token "<name>-oauth" not found`. Use `--validate-only` where supported and obtain approval before mutations.
+
+A new dtctl context defaults to safety level `readwrite-all`, so the lifecycle work this workspace exists for (`apply`, `exec workflow`, settings) is allowed. For analysis-only use, pass `--safety-level readonly` at login, or change an existing context with `dtctl ctx set <name> --safety-level readonly`. The safety level is a client-side guard against mistakes. The real boundary is the scopes on the token the login requests, and an existing context keeps its level when you log in again.
 
 ## Troubleshooting
 
@@ -131,6 +133,6 @@ A `401` or `403` is an authorization failure, not evidence that no telemetry exi
 3. Confirm the Platform Token includes the corresponding scope.
 4. Confirm the assigned user or service user has the matching IAM permission.
 5. Confirm Grail bucket, table, record, and field policies permit the requested data.
-6. Rotate or replace the token, rerun `bash setup.sh`, and restart or reload the MCP client.
+6. Rotate or replace the token (rerun `bash setup.sh`, or update `DT_PLATFORM_TOKEN` if you use environment variables), and restart or reload the MCP client.
 
 For the current server tool list, see the [Dynatrace MCP server documentation](https://docs.dynatrace.com/docs/dynatrace-intelligence/dynatrace-mcp). For Grail access controls, see [Permissions in Grail](https://docs.dynatrace.com/docs/platform/grail/organize-data/assign-permissions-in-grail).

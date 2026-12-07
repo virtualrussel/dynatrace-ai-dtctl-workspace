@@ -41,7 +41,7 @@ No skills patch is currently registered. The former `dt-obs-frontends-csp-link-f
 
 To register a new patch:
 
-1. Make the desired local edit against a copy of the pristine fetched content, then generate a unified diff rooted at the skill's path relative to `.agents/skills/` (e.g. `diff -ruN a/<skill>/<file> b/<skill>/<file>`), matching the format already used by `upstream-patches/dtctl-v0.45.0.patch`.
+1. Make the desired local edit against a copy of the pristine fetched content, then generate a unified diff rooted at the skill's path relative to `.agents/skills/` (e.g. `diff -ruN a/<skill>/<file> b/<skill>/<file>`), matching the format already used by `upstream-patches/dtctl-v0.49.0.patch`.
 2. Save it under `upstream-patches/` and set the `patch` field on the `dynatrace-for-ai-skills` import in `upstream-sources.lock.json`.
 3. Run `bash scripts/sync-upstream.sh sync --refresh-lock` to apply it and recompute the hash, then `bash scripts/sync-upstream.sh sync` (no flag) to confirm the restore path still succeeds.
 
@@ -50,6 +50,8 @@ To register a new patch:
 ## Syncing dtctl after Upgrades
 
 **Important:** When you upgrade dtctl, the dtctl skill must be updated to match.
+
+Raising `MIN_DTCTL_VERSION` in `setup.sh` also changes what `setup.sh` installs: it downloads exactly that release and verifies it against the release `checksums.txt`, instead of using the upstream `install.sh`, which always installs the latest release and does not verify the download. Confirm the new release publishes `checksums.txt` and the `dtctl_<version>_<os>_<arch>.tar.gz` assets before merging.
 
 ### Why This Matters
 
@@ -80,29 +82,22 @@ Make sure examples in the skill match the installed version.
 
 ## Updating MCP Configuration
 
-MCP configuration uses templates: `.vscode/mcp.json.template` (source) and `.mcp.json.template` (source), which `setup.sh` generates into `.vscode/mcp.json` and `.mcp.json`. The generated files are `.gitignore`'d and contain user credentials — never commit them.
+The Claude Code config is `.mcp.json`, checked in and token-free: it references `${DT_ENVIRONMENT}` and `${DT_PLATFORM_TOKEN}`. The VS Code config uses a template, `.vscode/mcp.json.template`, which `setup.sh` copies to `.vscode/mcp.json` with the tenant and token substituted. The generated `.vscode/mcp.json` is `.gitignore`'d and contains user credentials, so never commit it.
 
 When updating the MCP server structure (e.g., changing the gateway URL path, adding a new server, changing header names):
 
-1. Edit `.vscode/mcp.json.template`
-2. Regenerate `.mcp.json.template` via jq:
-   ```bash
-   jq '{"mcpServers": .servers}' .vscode/mcp.json.template > .mcp.json.template
-   ```
-3. Commit both templates:
-   ```bash
-   git add .vscode/mcp.json.template .mcp.json.template
-   git commit -m "Update MCP configuration templates"
-   ```
+1. Edit `.mcp.json` for Claude Code and `.vscode/mcp.json.template` for VS Code. Keep the server name `dynatrace-mcp`, because `.claude/settings.json` allowlists tools as `mcp__dynatrace-mcp__*`.
+2. Keep the two files equivalent (the VS Code file uses a `servers` key and Claude Code uses `mcpServers`).
+3. Commit only `.mcp.json` and the template. `.mcp.json` must keep using `${DT_ENVIRONMENT}` and `${DT_PLATFORM_TOKEN}` and never contain a literal token.
 
-**Do not commit the generated `.vscode/mcp.json` or `.mcp.json` files.** They are git-ignored because they contain real tenant URLs and Platform Tokens. Users regenerate them by running `setup.sh`.
+**Do not commit the generated `.vscode/mcp.json`.** It is git-ignored because it contains a real tenant URL and Platform Token. Users regenerate it by running `setup.sh`.
 
-**Do not substitute tenant hostnames into tracked documentation or templates during setup.** Product docs and source templates must remain tenant-neutral; tenant-specific MCP state belongs only in the two generated, ignored config files.
+**Do not substitute tenant hostnames into tracked documentation or templates during setup.** Product docs and source templates must remain tenant-neutral.
 
 To verify your changes work before committing, test locally:
-1. Re-run `setup.sh` to regenerate the live config from your modified templates
-2. Test the MCP connection in VS Code or Claude Code CLI
-3. Verify `git status` shows only the `.template` files as changed (the generated files should not appear)
+1. For VS Code, re-run `setup.sh` to regenerate `.vscode/mcp.json` from the modified template; for Claude Code, export the two variables
+2. Test the MCP connection in VS Code or with `claude mcp list`
+3. Verify `git status` shows only the files you edited (the generated `.vscode/mcp.json` must not appear)
 
 ---
 
@@ -153,8 +148,7 @@ When making changes that affect multiple docs:
 | `ARCHITECTURE.md` | Developers, contributors | Architecture changes, new components |
 | `CLAUDE.md` | Claude Code (CLI and VS Code plugin) | Session defaults, tool priority, new prompts |
 | `.github/copilot-instructions.md` | GitHub Copilot | Session defaults, tool priority, new prompts |
-| `README.md` | Setup flow, new users | Prerequisites, installation, quick start |
-| `docs/ELI5.md` | Newcomers | High-level "explain like I'm 5" intro |
+| `README.md` | Setup flow, new users | Purpose, prerequisites, setup, quick start |
 | `docs/CHEATSHEET.md` | Active users | Workflow reference, command quick lookup |
 | `llms.txt` | AI indexers and discovery tools | Skill or prompt count changes, operational rule updates, or core workspace description changes |
 
@@ -187,6 +181,13 @@ Example: If you add a new prompt, update:
    ```
 
 4. **Documentation:** Open `ARCHITECTURE.md`, `CLAUDE.md`, and `README.md` in your editor and verify all links work and content is accurate
+
+5. **Repository checks:** Run both offline checks. CI (`.github/workflows/verify.yml`) runs the same two commands on every pull request
+   ```bash
+   bash scripts/sync-upstream.sh verify   # pinned content, hashes, and links
+   bash scripts/check-config.sh           # `.mcp.json` shape, token leaks, instruction-file parity
+   ```
+   `check-config.sh` fails if `.mcp.json` points anywhere other than `${DT_ENVIRONMENT}`, adds a server or header, contains a literal token, or if `CLAUDE.md` and `.github/copilot-instructions.md` differ beyond docs link paths. `.github/CODEOWNERS` marks the files that can redirect or expose a token, and takes effect only when branch protection requires code owner review.
 
 ---
 

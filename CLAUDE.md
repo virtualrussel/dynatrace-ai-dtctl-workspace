@@ -12,6 +12,8 @@
 - Never query logs or spans without both an entity scope and a bounded timeframe. Unbounded high-volume searches can hit Dynatrace's 500GB scan limit.
 - Bounded metric, inventory, known-entity, deployment-comparison, and document queries do not require a Davis Problem.
 - Verify proposed DQL with `dtctl verify query '<dql>'` before executing against Grail — whether via MCP or `dtctl query` directly. It catches parse errors locally without consuming scan budget.
+- Never ask for, accept, or repeat a Platform Token or other credential in chat. Credentials come from `DT_ENVIRONMENT` and `DT_PLATFORM_TOKEN` in the environment or from `bash setup.sh`. If the MCP server fails with `INVALID_CONFIG` or a `401`, tell the user to run `bash setup.sh` or set the variables in their own shell.
+- dtctl authentication is separate from the MCP Platform Token and `setup.sh` does not perform it. If `dtctl auth whoami` fails, tell the user to run `dtctl auth login`. Do not skip the `dtctl verify query` step because dtctl is unauthenticated: stop and ask the user to authenticate first, or ask whether to run the query unverified.
 
 Consult [docs/CHEATSHEET.md](./docs/CHEATSHEET.md) first for workflow selection and operational guardrails before choosing a prompt, skill, or writing any DQL.
 
@@ -26,10 +28,11 @@ Use the `dtctl` skill for:
 - Workflow execution (`dtctl exec workflow`)
   - Use structured input with `--input '{"key":"value"}'`
   - `--params key=value` is deprecated and no longer carries workflow input
+  - The command waits for the run and exits with its result; add `--no-wait` to return immediately (dtctl v0.48.0+)
 - Settings discovery and validated mutation (`--validate-only` before create/edit/delete)
 - Bulk or scripted operations and CI/CD-style automation
 - Validating DQL syntax before execution (`dtctl verify query`)
-- Resources and operations MCP does not expose: SLO definitions and evaluation (`get slos`, `exec slo`), anomaly detectors, lookup tables, segments, EdgeConnect, extensions and Hub extensions, Davis analyzers (`exec analyzer`, `verify analyzer`), Live Debugger breakpoints, and the governed API passthrough (`get apis`, `describe api`, `exec api`)
+- Resources and operations MCP does not expose: SLO definitions and evaluation (`get slos`, `exec slo`), anomaly detectors, lookup tables, segments, EdgeConnect, extensions and Hub extensions, Davis analyzers (`exec analyzer`, `verify analyzer`), Live Debugger breakpoints, code-level profiling (`exec profiling`, experimental), and the governed API passthrough (`get apis`, `describe api`, `exec api`)
 - Previewing local file changes before apply (`dtctl diff -f <file>`)
 - Tasks not exposed via MCP, or when the user explicitly asks for the CLI
 
@@ -96,4 +99,4 @@ Domain knowledge skills are installed in `.agents/skills/`. They load automatica
 | `dt-alerting`                 | Anomaly detector setup, alert event history, problem denoising, workflow notifications |
 | `dt-js-runtime`               | Dynatrace server-side JS runtime — function contract, SDK catalog, fetch, limits     |
 | `dt-platform-costs`           | DPS billing/usage analysis — cost breakdown, spend ranking, chargeback, drill-down    |
-| `dtctl`                       | CLI commands for managing Dynatrace resources (v0.45.0+ required)                   |
+| `dtctl`                       | CLI commands for managing Dynatrace resources (v0.49.0+ required)                   |

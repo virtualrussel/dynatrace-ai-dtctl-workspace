@@ -4,14 +4,14 @@
     {
       "id": "dynatrace-for-ai-skills",
       "repository": "https://github.com/Dynatrace/dynatrace-for-ai.git",
-      "commit": "306fb94e36a53de026cb05a58b5b440fe6d7f000",
+      "commit": "7b281cfd442f43f9225cc8a58bdfacc561873d0a",
       "source": "skills",
       "destination": ".agents/skills",
       "policy": "exact",
       "exclude": [
         "dtctl"
       ],
-      "aggregateSha256": "b1726c82114e122620246e78596cdb828679ea06a37e4eff41bb98824b738aba",
+      "aggregateSha256": "7adb478bbd4a01a6d06f1f72757c597336abcdaa575dca2bfe58c08db1601625",
       "inventory": [
         "dt-alerting",
         "dt-app-dashboards",
@@ -56,7 +56,7 @@
     {
       "id": "dynatrace-for-ai-prompts",
       "repository": "https://github.com/Dynatrace/dynatrace-for-ai.git",
-      "commit": "306fb94e36a53de026cb05a58b5b440fe6d7f000",
+      "commit": "7b281cfd442f43f9225cc8a58bdfacc561873d0a",
       "source": "prompts",
       "destination": ".github/prompts",
       "policy": "exact-mapped",
@@ -92,12 +92,12 @@
     {
       "id": "dtctl-skill",
       "repository": "https://github.com/dynatrace-oss/dtctl.git",
-      "commit": "97f26e0bd02f5e7b7b3418ae760195ee488a6a74",
+      "commit": "f095867bea86aa8317c780d78b07a3d6fc59c641",
       "source": "skills/dtctl",
       "destination": ".agents/skills/dtctl",
       "policy": "patched",
-      "patch": "upstream-patches/dtctl-v0.45.0.patch",
-      "aggregateSha256": "a49623ad9cff05a49253a1e6b2ee9053632799a8e1f1f4cf961df93840687b0d"
+      "patch": "upstream-patches/dtctl-v0.49.0.patch",
+      "aggregateSha256": "0fb9b3c0843ee98d8e429c1d8811d0e9a1b948942de9b0fd306e52ceb3650217"
     }
   ],
   "compatibilityLinks": {

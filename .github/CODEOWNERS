@@ -1,0 +1,11 @@
+# Files that can redirect or expose a Platform Token, change what agents may run
+# without a prompt, or change what the workspace imports. Requires the branch
+# protection setting "Require review from Code Owners" to be enforced.
+/.mcp.json                      @virtualrussel
+/.vscode/mcp.json.template      @virtualrussel
+/setup.sh                       @virtualrussel
+/.claude/settings.json          @virtualrussel
+/.github/                       @virtualrussel
+/scripts/                       @virtualrussel
+/upstream-sources.lock.json     @virtualrussel
+/upstream-patches/              @virtualrussel
