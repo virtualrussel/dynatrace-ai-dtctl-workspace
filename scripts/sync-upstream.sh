@@ -125,7 +125,7 @@ sync_locked() {
   local refresh_lock=${1:-false}
   local original_lock=$LOCK_FILE
   local work_dir candidate backup candidate_lock skills_checkout prompts_checkout dtctl_checkout
-  local prompt_source prompt_destination expected actual skills_patch
+  local prompt_source prompt_destination expected actual
   work_dir=$(mktemp -d)
   candidate="$work_dir/candidate"
   backup="$work_dir/backup"
@@ -144,26 +144,12 @@ sync_locked() {
   cp -R "$skills_checkout/$(import_value "dynatrace-for-ai-skills" source)/." \
     "$candidate/.agents/skills/"
 
-  skills_patch=$(jq -r '.imports[] | select(.id == "dynatrace-for-ai-skills") | .patch // empty' "$LOCK_FILE")
-  if [[ -n "$skills_patch" ]]; then
-    patch -d "$candidate/.agents/skills" -p1 --forward --batch \
-      < "$ROOT_DIR/$skills_patch" >/dev/null
-  fi
-
   while IFS=$'\t' read -r prompt_source prompt_destination; do
     cp "$prompts_checkout/$(import_value "dynatrace-for-ai-prompts" source)/$prompt_source" \
       "$candidate/.github/prompts/$prompt_destination"
   done < <(jq -r '.imports[] | select(.id == "dynatrace-for-ai-prompts") | .files[] | [.source, .destination] | @tsv' "$LOCK_FILE")
 
-  prompts_patch=$(jq -r '.imports[] | select(.id == "dynatrace-for-ai-prompts") | .patch // empty' "$LOCK_FILE")
-  if [[ -n "$prompts_patch" ]]; then
-    patch -d "$candidate/.github/prompts" -p1 --forward --batch \
-      < "$ROOT_DIR/$prompts_patch" >/dev/null
-  fi
-
   cp -R "$dtctl_checkout/$(import_value "dtctl-skill" source)" "$candidate/.agents/skills/dtctl"
-  patch -d "$candidate/.agents/skills" -p1 --forward --batch \
-    < "$ROOT_DIR/$(import_value "dtctl-skill" patch)" >/dev/null
 
   actual=$(stable_hash "$candidate/.agents/skills" "dtctl")
   if [[ $refresh_lock == true ]]; then
@@ -199,7 +185,7 @@ sync_locked() {
     mv "$candidate_lock.tmp" "$candidate_lock"
   else
     expected=$(import_value "dtctl-skill" aggregateSha256)
-    [[ "$actual" == "$expected" ]] || fail "patched dtctl skill does not match the locked hash"
+    [[ "$actual" == "$expected" ]] || fail "fetched dtctl skill does not match the locked hash"
   fi
 
   LOCK_FILE=$candidate_lock
@@ -261,20 +247,15 @@ sync_locked() {
 verify() {
   local skills_destination="$ROOT_DIR/.agents/skills"
   local prompts_destination="$ROOT_DIR/.github/prompts"
-  local skill prompt prompt_name skills_patch
+  local skill prompt prompt_name
 
+  # Imports are exact copies of upstream; local patches are not supported.
+  jq -e '[.imports[] | select(has("patch"))] | length == 0' "$LOCK_FILE" >/dev/null \
+    || fail "lock file declares a patch; imports must be exact upstream copies"
   assert_inventory "dynatrace-for-ai-skills" "$skills_destination"
   assert_hash "dynatrace-for-ai-skills" "$skills_destination"
-  skills_patch=$(jq -r '.imports[] | select(.id == "dynatrace-for-ai-skills") | .patch // empty' "$LOCK_FILE")
-  [[ -z "$skills_patch" || -f "$ROOT_DIR/$skills_patch" ]] \
-    || fail "dynatrace-for-ai-skills patch declared by the lock file is missing"
   assert_prompt_inventory "$prompts_destination"
   assert_hash "dynatrace-for-ai-prompts" "$prompts_destination"
-  prompts_patch=$(jq -r '.imports[] | select(.id == "dynatrace-for-ai-prompts") | .patch // empty' "$LOCK_FILE")
-  [[ -z "$prompts_patch" || -f "$ROOT_DIR/$prompts_patch" ]] \
-    || fail "dynatrace-for-ai-prompts patch declared by the lock file is missing"
-  [[ -f "$ROOT_DIR/$(jq -r '.imports[] | select(.id == "dtctl-skill") | .patch' "$LOCK_FILE")" ]] \
-    || fail "dtctl-skill patch declared by the lock file is missing"
   assert_hash "dtctl-skill" "$ROOT_DIR/.agents/skills/dtctl"
 
   assert_link "$ROOT_DIR/.claude/skills" "../.agents/skills"
@@ -300,7 +281,6 @@ case ${1:-verify} in
     ;;
   sync)
     require_command git
-    require_command patch
     case ${2:-} in
       "") sync_locked false ;;
       --refresh-lock) sync_locked true ;;

@@ -14,10 +14,10 @@ An AI assistant without Dynatrace knowledge guesses DQL syntax, uses field names
 
 | Component | Minimum | Why |
 | --- | --- | --- |
-| **dtctl** | 0.49.0 | Resource lifecycle, environment inventory, and agent-safe query execution. The workspace's dtctl guidance assumes v0.48.0+ behavior. |
+| **dtctl** | see `setup.sh` | Resource lifecycle, environment inventory, and agent-safe query execution. `setup.sh` installs this exact release, and the vendored dtctl skill is pinned to the same tag. |
 | **jq** | any | Required by `scripts/sync-upstream.sh` |
 
-The minimum is set in `setup.sh` (`MIN_DTCTL_VERSION`).
+The version is set once, in `setup.sh` (`MIN_DTCTL_VERSION`). `scripts/check-config.sh` fails if the dtctl skill in `upstream-sources.lock.json` is pinned to a different release.
 
 ---
 
@@ -92,7 +92,7 @@ Six investigation workflows saved as slash commands (listed in the README). They
 - Allow bounded direct queries for metrics, inventory, known entities, deployment comparisons, and documents
 - Stop when the evidence does not support deeper investigation
 - Load domain skills before writing DQL
-- Verify DQL with `dtctl verify query` before running it (added by the local overlay in `upstream-patches/prompts-claude-agent-aliases.patch`)
+- Verify DQL with `dtctl verify query` before running it (a workspace rule in `CLAUDE.md` and `.github/copilot-instructions.md`; the prompts themselves are unmodified upstream files)
 
 Per-prompt contracts are in [docs/PROMPT_CONTRACTS.md](./docs/PROMPT_CONTRACTS.md) and are checked by `sync-upstream.sh`.
 
@@ -106,7 +106,7 @@ Loaded automatically at the start of every session. They carry the default MCP s
 
 ### 5. dtctl CLI
 
-**Source:** [dtctl](https://github.com/dynatrace-oss/dtctl). **Minimum:** v0.49.0
+**Source:** [dtctl](https://github.com/Dynatrace/dtctl). **Version:** pinned in `setup.sh`
 
 A kubectl-style CLI that complements MCP with direct resource lifecycle operations. The MCP server does not create notebooks, dashboards, workflows, or settings. dtctl owns those while domain skills define the correct structure.
 
@@ -118,7 +118,7 @@ dtctl apply -f notebook.json                  # create or update
 dtctl exec workflow <id> --input '{"severity":"high"}'   # waits for the run (v0.48.0+); --no-wait to return
 ```
 
-Use `--input` for workflow input. `--params` is deprecated and no longer carries it. The command reference and v0.46.0 to v0.49.0 notes are in [docs/CHEATSHEET.md](./docs/CHEATSHEET.md).
+Use `--input` for workflow input. `--params` is deprecated and no longer carries it. The command reference is in [docs/CHEATSHEET.md](./docs/CHEATSHEET.md). Version-specific behavior is documented in the vendored dtctl skill (`.agents/skills/dtctl/SKILL.md`).
 
 ---
 
@@ -140,13 +140,15 @@ General workflow and settings lifecycle belongs to the `dtctl` skill. Do not cre
 
 ## Keeping the Workspace Up to Date
 
-Skills, prompts, and the dtctl skill are pinned to immutable upstream commits in `upstream-sources.lock.json`, which also records inventories, deterministic hashes, filename mappings, and the dtctl overlay.
+Skills, prompts, and the dtctl skill are pinned to immutable upstream commits in `upstream-sources.lock.json`, which also records inventories, deterministic hashes, filename mappings, and the release tag each pin came from. Imports are exact upstream copies; the workspace carries no patches.
 
 ```bash
 bash scripts/sync-upstream.sh verify   # offline drift and compatibility-link check
 bash scripts/sync-upstream.sh sync     # restore content from locked revisions
 ```
 
-Upstream updates need full commit SHAs and the `sync --refresh-lock` procedure in [CONTRIBUTING.md](./CONTRIBUTING.md#updating-upstream-content). Imports are staged and validated before installation, and a failure restores the previous trees and lock.
+Upstream updates need the release tag and its full commit SHA, plus the `sync --refresh-lock` procedure in [CONTRIBUTING.md](./CONTRIBUTING.md#updating-upstream-content). Imports are staged and validated before installation, and a failure restores the previous trees and lock.
 
-To update dtctl, run `brew upgrade dtctl` or the install script, check `dtctl version`, then update the locked `dtctl-skill` revision and overlay through the contributor procedure. Do not copy the skill directory by hand.
+To update dtctl, set `MIN_DTCTL_VERSION` in `setup.sh` and the `dtctl-skill` `ref` and `commit` in the lock to the same release, then follow the contributor procedure. Do not copy the skill directory by hand.
+
+`.github/workflows/upstream-drift.yml` runs weekly and opens an issue when a newer Dynatrace for AI or dtctl release exists than the lock pins.

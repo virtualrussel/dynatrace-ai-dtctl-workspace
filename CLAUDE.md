@@ -55,6 +55,8 @@ Type `/` to run these slash commands:
 | `/incident-response` | Full triage of all active problems during a live incident | `dt-obs-problems`, `dt-obs-logs`, `dt-obs-tracing`, `dt-obs-frontends`, `dt-dql-essentials` | Derive entity IDs and time windows from each selected problem; add only a small correlation buffer before querying logs or spans | Evidence channel is unauthorized or cannot be scoped — skip it; do not lower incident severity on auth failure |
 | `/performance-regression` | Before vs after deployment comparison with rollback/hotfix recommendation | `dt-obs-services`, `dt-obs-tracing`, `dt-obs-problems`, `dt-dql-essentials` | All metrics and spans scoped to confirmed service and comparison windows; endpoint analysis only after a documented regression threshold is exceeded | No regression threshold exceeded — return the metric comparison without fetching traces |
 
+The prompts are exact upstream files written for Copilot's agents. In a client without those agents, read "Root Cause Agent" or `root_cause_agent` as the Dynatrace MCP problem tools and "Data Analysis Agent" as the MCP DQL tools (`execute-dql`). The Global Rule still applies: verify every DQL statement with `dtctl verify query` before running it.
+
 ## Skills
 
 Domain knowledge skills are installed in `.agents/skills/`. They load automatically when relevant — no manual loading required.
@@ -65,7 +67,7 @@ Domain knowledge skills are installed in `.agents/skills/`. They load automatica
 | `dt-obs-problems`             | Davis Problems, root cause analysis, impact assessment                               |
 | `dt-obs-logs`                 | Log queries, filtering, pattern analysis, error classification                       |
 | `dt-obs-tracing`              | Distributed traces, spans, failure detection, log correlation                        |
-| `dt-obs-services`             | RED metrics, SLA tracking, runtime monitoring (Java, .NET, Node.js, Python, PHP, Go) |
+| `dt-obs-services`             | RED metrics, SLA tracking, messaging, FaaS, outbound database queries, runtime monitoring (Java, .NET, Node.js, Python, PHP, Go) |
 | `dt-obs-hosts`                | Host and process metrics, CPU, memory, disk, containers                              |
 | `dt-obs-kubernetes`           | Pods, workloads, nodes, labels, ingress, PVCs                                        |
 | `dt-obs-aws`                  | EC2, RDS, Lambda, ECS/EKS, VPC, cost optimization — **full feature parity with Azure/GCP** |
@@ -73,7 +75,7 @@ Domain knowledge skills are installed in `.agents/skills/`. They load automatica
 | `dt-obs-gcp`                  | Compute Engine, GKE, Cloud Run, Pub/Sub, VPC, IAM, resource management               |
 | `dt-obs-network-devices`      | SNMP-monitored network devices (switches, routers, firewalls, load balancers) — Smartscape topology, device/interface metrics, SNMP trap and syslog analysis |
 | `dt-obs-network-flows`        | Network flow analysis across OneAgent flows, NetFlow/IPFIX/sFlow, and cloud VPC flow logs — top talkers, communication dependencies, connection health |
-| `dt-obs-frontends`            | RUM, Web Vitals, user sessions, mobile crashes                                       |
+| `dt-obs-frontends`            | RUM, Web Vitals, user sessions, mobile crashes, Session Replay, symbol files          |
 | `dt-obs-predictive-analytics` | Forecasting, trend detection, anomaly identification, capacity planning              |
 | `dt-obs-genai`                | LLM/GenAI observability — golden signals, token/cost analytics, agent signals, conversation analytics, guardrails, evaluations |
 | `dt-obs-log-semantic-mapping` | Suggest and validate semantic dictionary mappings for audit log integrations         |
@@ -94,9 +96,11 @@ Domain knowledge skills are installed in `.agents/skills/`. They load automatica
 | `dt-obs-analytics`            | Analyze dashboards/notebooks with Davis analyzers (anomaly detection, novelty, correlation) |
 | `dt-obs-ext-monitors`         | Ingest 3rd-party test/monitor results into Grail via the platform events ingest API  |
 | `dt-obs-extensions`           | Extension monitoring configuration status, error codes, and troubleshooting |
+| `dt-extension-plan`           | Research a technology and write the plan for an Extensions 2.0 extension             |
+| `dt-extension-development`    | Build, sign, deploy, and verify an Extensions 2.0 extension from a plan              |
 | `dt-migration`                | Classic entity DQL → Smartscape migration                                            |
 | `dt-upgrade`                  | Classic/2nd-gen to 3rd-gen upgrade: readiness, migration actions, cloud integration cutover |
 | `dt-alerting`                 | Anomaly detector setup, alert event history, problem denoising, workflow notifications |
 | `dt-js-runtime`               | Dynatrace server-side JS runtime — function contract, SDK catalog, fetch, limits     |
 | `dt-platform-costs`           | DPS billing/usage analysis — cost breakdown, spend ranking, chargeback, drill-down    |
-| `dtctl`                       | CLI commands for managing Dynatrace resources (v0.49.0+ required)                   |
+| `dtctl`                       | CLI commands for managing Dynatrace resources (version pinned in `setup.sh`)         |

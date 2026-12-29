@@ -16,31 +16,6 @@ dtctl get extensions com.dynatrace.extension.host-monitoring # Get all versions 
 dtctl describe extension com.dynatrace.extension.host-monitoring         # Show detailed info (active version by default)
 dtctl describe extension com.dynatrace.extension.host-monitoring 1.2.3   # Show details for a specific version
 dtctl describe extension com.dynatrace.extension.host-monitoring -o json # Output as JSON
-
-# Include each feature set's metrics (name, display name, unit)
-dtctl describe extension com.dynatrace.extension.host-monitoring --feature-set-metrics -o json
-
-# Inspect bundled assets (alert templates, Smartscape config) without downloading the zip yourself
-dtctl describe extension com.dynatrace.extension.postgres --version 3.0.12 --assets=alert_templates
-dtctl describe extension com.dynatrace.extension.postgres --version 3.0.12 --assets=alert_templates,smartscape --full  # full file content
-```
-
-> **Breaking change:** the default JSON/YAML shape of `featureSets` on `describe extension` is a plain array (`["name"]`), not a map (`{"name": []}`) — regardless of whether `--feature-set-metrics` is passed. dtctl is pre-1.0, so this shipped without a compatibility shim. If anything parses `describe extension` output for `featureSets`, check which shape it expects.
-
-## Download
-
-`-o zip` is not supported on `describe extension`; download the raw package instead:
-```bash
-dtctl download extension com.dynatrace.extension.postgres --version 2.9.3 > postgres.zip
-```
-Writes binary data to stdout — always redirect. Incompatible with agent mode (`-A`): raw binary can't be wrapped in a JSON envelope.
-
-## Upload / Create Extension
-
-`create extension` uploads a custom extension ZIP to the environment. Fixed in v0.38.0 — prior releases always failed with HTTP 415 due to a wrong `Content-Type` (`multipart/form-data` instead of `application/octet-stream`).
-
-```bash
-dtctl create extension --file my-extension.zip          # Upload a custom extension ZIP
 ```
 
 ## Get Monitoring Configurations

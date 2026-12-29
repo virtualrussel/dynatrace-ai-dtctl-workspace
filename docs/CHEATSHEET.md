@@ -69,6 +69,8 @@ Skills are loaded automatically when relevant. You can also ask for one directly
 | Migrating classic entity DQL to Smartscape | `dt-migration` |
 | Upgrading a tenant from classic/2nd-gen to 3rd-gen (readiness, migration, cloud integrations) | `dt-upgrade` |
 | Extension monitoring status and error troubleshooting | `dt-obs-extensions` |
+| Planning a new Extensions 2.0 extension | `dt-extension-plan` |
+| Building, signing, and deploying an extension from a plan | `dt-extension-development` |
 | Instrumenting a GenAI/LLM app, or migrating Traceloop to OpenInference | `dt-setup-genai` / `dt-setup-openinference-migration` |
 | Alerting, anomaly detectors, problem notifications | `dt-alerting` |
 | Dynatrace JS runtime functions and SDKs | `dt-js-runtime` |
@@ -139,19 +141,7 @@ Use **Full read-only MCP** by default. Choose **Core incident analysis** only wh
 
 - Repeatable apply: use `dtctl apply -f resource.yaml --write-id` on first creation so subsequent applies update the same resource; use `--id <existing-id>` when recovering an unstamped file.
 
-- Agent-mode output (v0.39.0-v0.40.0, breaking for parsers): `-A -o toon` keeps the full envelope, so read `result.records` instead of parsing stdout. Under the default `-o auto`, `result.records` can be a CSV or YAML string; check `context.format` first. Rows drop nulls and constant columns (merge `result.constant` back), numbers are rounded, timeseries are summarised, and `get` lists cap at 50 (check `context.has_more` or pass `--limit 0`). A `--jq` filter that resolves to `null` now exits 1 with `jq_shape_mismatch`. `--dry-run` is rejected (exit 2) by commands that do not implement it, and API failures exit 3 (auth required), 4 (not found), or 5 (permission denied). Pin `-o json` when structural parsing matters.
-
-- Query behaviour (v0.41.0-v0.43.0): very large results stream with a low memory footprint (`context.streamed`), approximate results carry `context.warnings` and `metadata.approximations`, a failed agent-mode query returns a corrected rewrite, empty results carry `context.empty_reason` and `context.window`, and `-o toon` no longer prints a `[#N]` row count (count rows or read `context.total`). `dtctl usage` is an opt-in local tally of bytes scanned (`dtctl config set-context <name> --usage-tracking`) and is the user's decision to enable.
-
-- OAuth scopes (v0.44.0): `dtctl auth login` now requests `storage:profiles:read` and `environment-api:dashboard-3rdgen-migration:execute`. Existing OAuth sessions must run `dtctl auth login` again to pick them up; platform tokens are unaffected.
-
-- App actions (v0.45.0, development tier): `dtctl get actions` and `dtctl describe action <app-id>:<action-name>` list the actions installed apps declare. They are off by default; enable with `DTCTL_DEVELOPMENT=actions` or `dtctl config set development.actions on`, and only when the user asks.
-
-- Breaking changes (v0.48.0): `exec workflow` waits for the run and exits with its result (`--no-wait` for the old behavior; `--wait` is gone). Command-line mistakes exit 2, and exit 1 means the command ran and failed. Durations take units (`--timeout 5m`, not `300`). Substring search on `get workflows|users|groups|hub-extensions` is `--search`, not `--filter`. Cloud flags are kebab-case (`--role-arn`, `--feature-sets`, `--client-secret`, `--locations`). `diff -o json-patch` is `diff --format json-patch`. `-o yaml` uses the JSON field names. Agent mode prints one JSON envelope on every command (use `--no-agent` for plain values). Set `DTCTL_NO_DEPRECATED=1` to find deprecated flags in your scripts (`--name` as a cloud-monitoring selector is removed in v0.50.0).
-
-- New in v0.46.0 to v0.49.0: `exec profiling hotspots|memory <PROCESS-xxx>` for code-level hotspots (experimental, window at most 2h); `share document --environment link|public`; `--admin-access` for workflows and settings owned by other users (experimental; use only when the user asks); `.md` files upload as markdown documents; `exec function --sdk-major-versions`; `inventory --max-result-bytes`; `get runtime-type-definitions`. A cancelled query now exits non-zero, a config file that fails to load is never overwritten, and logging in again keeps a context's safety level.
-
-- Claude Code plugin (v0.49.0+): each release ships `dtctl-plugin.zip` (`https://github.com/Dynatrace/dtctl/releases/latest/download/dtctl-plugin.zip`) with the binary and skill. This workspace installs dtctl via `setup.sh` and vendors the skill instead.
+- Version-specific behavior (breaking changes, new flags, agent-mode output format) is documented in the vendored dtctl skill, `.agents/skills/dtctl/SKILL.md`, which is pinned to the same release `setup.sh` installs. Check it rather than relying on notes copied here.
 
 The AI workflows and dtctl point at the same environment — use MCP for supported investigation and dtctl for resource lifecycle operations and verification.
 

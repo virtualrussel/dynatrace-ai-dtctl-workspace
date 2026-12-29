@@ -1,14 +1,14 @@
 # Contributing to the Dynatrace AI Workspace
 
-This document explains how to update pinned skills and prompts, registered overlays, documentation, and MCP templates in this workspace.
+This document explains how to update pinned skills and prompts, documentation, and MCP templates in this workspace.
 
 ---
 
 ## Updating Upstream Content
 
-Skills are domain knowledge files sourced from [Dynatrace/dynatrace-for-ai](https://github.com/Dynatrace/dynatrace-for-ai) and [dynatrace-oss/dtctl](https://github.com/dynatrace-oss/dtctl).
+Skills are domain knowledge files sourced from [Dynatrace/dynatrace-for-ai](https://github.com/Dynatrace/dynatrace-for-ai) and [Dynatrace/dtctl](https://github.com/Dynatrace/dtctl).
 
-`upstream-sources.lock.json` is the source of truth for repository URLs, immutable commit SHAs, source/destination mappings, inventories, content hashes, and registered patches. Never copy individual files into an imported tree.
+`upstream-sources.lock.json` is the source of truth for repository URLs, immutable commit SHAs, source/destination mappings, inventories, and content hashes. Never copy individual files into an imported tree.
 
 Verify the current checkout offline:
 
@@ -24,26 +24,20 @@ bash scripts/sync-upstream.sh sync
 
 To update an upstream source:
 
-1. Resolve and review the new upstream revision, then place its full 40-character commit SHA in `upstream-sources.lock.json`. Never pin a branch or moving tag.
-2. Update source/destination mappings when upstream renamed a file. Update an existing file under `upstream-patches/` only when its documented local behavior is still required and applies cleanly to the new revision.
-3. Run `bash scripts/sync-upstream.sh sync --refresh-lock`. The command fetches into a temporary directory, applies registered patches, refreshes inventory and hashes, rebuilds Claude compatibility links, and verifies the result before replacing tracked imports. A failed install restores the prior trees and lock.
-4. Review the complete diff, especially added/removed files and patch changes. Run `bash scripts/sync-upstream.sh verify` again before staging.
+1. Resolve the new upstream release tag to its commit (`gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`). In `upstream-sources.lock.json`, set `ref` to the tag and `commit` to the full 40-character SHA. The sync fetches by SHA, so a moved tag cannot change what is installed.
+2. For a dtctl bump, set `MIN_DTCTL_VERSION` in `setup.sh` to the same release. `scripts/check-config.sh` fails if they differ.
+3. Update source/destination mappings when upstream renamed a prompt file.
+4. Run `bash scripts/sync-upstream.sh sync --refresh-lock`. The command fetches into a temporary directory, refreshes inventory and hashes, rebuilds Claude compatibility links, and verifies the result before replacing tracked imports. A failed install restores the prior trees and lock.
+5. Review the complete diff, especially added and removed skills. Add rows for new skills to the skills table in `CLAUDE.md` and `.github/copilot-instructions.md` (they must stay identical) and to the routing table in `docs/CHEATSHEET.md`.
+6. Run `bash scripts/sync-upstream.sh verify` and `bash scripts/check-config.sh` before staging.
 
 ### Skill Content Is Upstream-Owned
 
-Files under `.agents/skills/` are synchronized as complete imported roots. The `dynatrace-for-ai` skill tree is exact upstream content, unless a registered patch overrides it (see below). The separately sourced `dtctl` skill may contain only the overlay declared in the lock and stored under `upstream-patches/`. Unregistered edits fail verification and must not be committed.
+Files under `.agents/skills/` are synchronized as complete imported roots. Both the `dynatrace-for-ai` skills and the `dtctl` skill are exact upstream content. Local edits fail verification and are overwritten on the next sync.
 
-### Registered Local Patches
+### No Local Patches
 
-`dynatrace-for-ai-skills` defaults to `"policy": "exact"` with no patch. When a local fix is needed on top of a pinned upstream commit, switch it to `"policy": "patched"` and add a `"patch"` field pointing at a file under `upstream-patches/`; the sync script applies it to the fetched tree (via `patch -p1 --forward`) before the aggregate hash is computed, exactly like the `dtctl-skill` overlay. This is the only sanctioned way to carry a local fix on top of upstream content — hand-editing a file under `.agents/skills/` without a registered patch will fail `sync-upstream.sh verify` and be silently overwritten (and `sync` with no `--refresh-lock` will fail its integrity check) on the next sync.
-
-No skills patch is currently registered. The former `dt-obs-frontends-csp-link-fix.patch` was removed after the broken `csp-violations.md` link was fixed upstream (present in v10.0.0, `306fb94`); the `dynatrace-for-ai-skills` import is back to `"policy": "exact"`.
-
-To register a new patch:
-
-1. Make the desired local edit against a copy of the pristine fetched content, then generate a unified diff rooted at the skill's path relative to `.agents/skills/` (e.g. `diff -ruN a/<skill>/<file> b/<skill>/<file>`), matching the format already used by `upstream-patches/dtctl-v0.49.0.patch`.
-2. Save it under `upstream-patches/` and set the `patch` field on the `dynatrace-for-ai-skills` import in `upstream-sources.lock.json`.
-3. Run `bash scripts/sync-upstream.sh sync --refresh-lock` to apply it and recompute the hash, then `bash scripts/sync-upstream.sh sync` (no flag) to confirm the restore path still succeeds.
+The workspace carries no patches on top of upstream, and `sync-upstream.sh verify` fails if the lock declares one. Workspace-specific behavior, such as verifying DQL with `dtctl verify query` and reading Copilot agent names as MCP tools, belongs in `CLAUDE.md` and `.github/copilot-instructions.md`. Fix upstream bugs upstream.
 
 ---
 
@@ -65,7 +59,7 @@ After upgrading dtctl:
 dtctl version
 ```
 
-If the version differs from the locked dtctl source, update the `dtctl-skill` commit and overlay through the lock-refresh procedure above. Do not copy the skill manually.
+If the version differs from the locked dtctl source, update the `dtctl-skill` `ref` and `commit` and `MIN_DTCTL_VERSION` through the procedure above. Do not copy the skill manually.
 
 ### What the Skill Documents
 
@@ -136,7 +130,7 @@ Each document has one primary responsibility. Link to the owner instead of copyi
 | `ARCHITECTURE.md` | Component boundaries, data flow, and resource ownership |
 | `docs/PERMISSIONS.md` | MCP authorization profiles, layers, and troubleshooting |
 | `docs/PROMPT_CONTRACTS.md` | Portable per-prompt runtime requirements and degradation behavior |
-| `upstream-sources.lock.json` and `scripts/sync-upstream.sh` | Source provenance, inventory, hashes, overlays, and synchronization |
+| `upstream-sources.lock.json` and `scripts/sync-upstream.sh` | Source provenance, inventory, hashes, and synchronization |
 | `CLAUDE.md` and `.github/copilot-instructions.md` | Startup-critical client routing only |
 
 ### Files to Update Together

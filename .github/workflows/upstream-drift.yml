@@ -1,0 +1,41 @@
+name: upstream-drift
+
+on:
+  schedule:
+    - cron: "0 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      # Pinned to a commit SHA (v7.0.1) so a moved tag cannot change what runs here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Compare locked releases with the latest upstream releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          report=""
+          for id in dynatrace-for-ai-skills dtctl-skill; do
+            repo=$(jq -r --arg id "$id" '.imports[] | select(.id == $id) | .repository' upstream-sources.lock.json \
+              | sed -E 's|https://github.com/||; s|\.git$||')
+            pinned=$(jq -r --arg id "$id" '.imports[] | select(.id == $id) | .ref' upstream-sources.lock.json)
+            latest=$(gh release view --repo "$repo" --json tagName --jq .tagName)
+            if [[ "$pinned" != "$latest" ]]; then
+              report+="- \`$repo\`: pinned \`$pinned\`, latest \`$latest\`"$'\n'
+            fi
+          done
+          [[ -z "$report" ]] && { echo "Lock matches the latest upstream releases"; exit 0; }
+          title="Upstream releases newer than the lock"
+          body="${report}"$'\n'"Follow the update procedure in CONTRIBUTING.md."
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [[ -n "$existing" ]]; then
+            gh issue edit "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi

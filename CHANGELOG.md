@@ -1,5 +1,21 @@
 # Changelog
 
+## [13.0.0] - 2026-12-29
+
+### Changed
+- Updated the `dynatrace-for-ai` skills and prompts imports from v11.0.0 (`7b281cf`) to v13.0.0 (`9d98932`), covering v12.0.0. Adds `dt-extension-plan` and `dt-extension-development`, taking the total to 41 including `dtctl`. `dt-obs-problems` gains the Events of the Problem step and log pattern comparison against a baseline. `dt-obs-services` covers messaging, FaaS, and outbound database queries. `dt-obs-frontends` adds Session Replay and symbol files. The four mobile setup skills share one structure. Smaller changes in `dt-dql-essentials`, `dt-sec-insights`, `dt-sec-ioc-hunting`, `dt-sec-contextualization`, `dt-upgrade`, and `dt-app-dashboards`.
+- Updated the dtctl skill and the version `setup.sh` installs from v0.49.0 to v0.51.0. The skill is now fetched from `Dynatrace/dtctl` (the old `dynatrace-oss` URL redirected).
+- Removed both local patches (`upstream-patches/dtctl-v0.49.0.patch` and `upstream-patches/prompts-claude-agent-aliases.patch`). All imports are now exact upstream copies, and `sync-upstream.sh verify` fails if the lock declares a patch. The patch-handling code is gone from `scripts/sync-upstream.sh`. Upgrading is now a matter of changing the pin.
+- The prompts are now unmodified upstream files. `CLAUDE.md` and `.github/copilot-instructions.md` tell non-Copilot clients to read "Root Cause Agent" and "Data Analysis Agent" as the MCP problem and DQL tools. The `dtctl verify query` rule, which the prompts patch used to repeat in each prompt, stays in the Global Rule.
+- Each import in `upstream-sources.lock.json` records the release tag it came from (`ref`) next to the commit SHA. `scripts/check-config.sh` fails if `MIN_DTCTL_VERSION` in `setup.sh` and the dtctl skill `ref` name different releases.
+- Removed hard-coded dtctl versions from `CLAUDE.md`, `.github/copilot-instructions.md`, `README.md`, and `ARCHITECTURE.md`. They now point to `setup.sh`. Replaced the per-release dtctl notes in `docs/CHEATSHEET.md` with a pointer to the vendored dtctl skill.
+- Added `.github/workflows/upstream-drift.yml`. It runs weekly, compares the lock's release tags with the latest upstream releases, and opens or updates one issue when they differ.
+- Rewrote the update procedure in `CONTRIBUTING.md` and `ARCHITECTURE.md` for exact imports.
+
+### Notes
+- The MCP tool names in `.claude/settings.json` (`query-problems`, `get-problem-by-id`, `get-entity-id`, `find-documents`) are not confirmed against a live MCP connection, and upstream v13 does not reference them. Check them with the server connected.
+- `dt-upgrade` still uses `dtctl get hub-extensions --filter`, which v0.48.0 renamed to `--search`. That is upstream content and is not patched here.
+
 ## [11.0.0] - 2026-12-07
 
 ### Changed

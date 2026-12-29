@@ -32,7 +32,7 @@ When you run `/troubleshoot-problem`, the assistant starts from a concrete Davis
 | Tool | Purpose |
 |---|---|
 | [Claude Code](https://claude.ai/code) or [GitHub Copilot](https://github.com/features/copilot) in [VS Code](https://code.visualstudio.com/) | The AI assistant. Use one or both. Claude Code also runs standalone in a terminal. |
-| [dtctl](https://github.com/dynatrace-oss/dtctl) v0.49.0+ | Dynatrace CLI. `setup.sh` checks the version and offers to install it. |
+| [dtctl](https://github.com/Dynatrace/dtctl) | Dynatrace CLI. `setup.sh` checks for the pinned version and offers to install it. |
 | A Dynatrace environment | `https://YOUR_TENANT_ID.apps.dynatrace.com`, with permission to create a Platform Token |
 | `jq` | Needed by `scripts/sync-upstream.sh` |
 
@@ -161,7 +161,7 @@ Maintainers updating an upstream revision should follow [CONTRIBUTING.md](./CONT
 - [docs/PERMISSIONS.md](./docs/PERMISSIONS.md): MCP permission profiles and authorization troubleshooting
 - [docs/CHEATSHEET.md](./docs/CHEATSHEET.md): workflow picker and operational quick reference
 - [dynatrace-for-ai](https://github.com/Dynatrace/dynatrace-for-ai): skills and prompts source
-- [dtctl](https://github.com/dynatrace-oss/dtctl): Dynatrace CLI for humans and AI agents
+- [dtctl](https://github.com/Dynatrace/dtctl): Dynatrace CLI for humans and AI agents
 - [Dynatrace MCP Server](https://docs.dynatrace.com/docs/shortlink/dynatrace-mcp-server): official docs
 - [Agent Skills spec](https://agentskills.io): the open standard the skills follow
 
@@ -169,4 +169,4 @@ Maintainers updating an upstream revision should follow [CONTRIBUTING.md](./CONT
 
 ## License
 
-Skills and prompts sourced from [dynatrace-for-ai](https://github.com/Dynatrace/dynatrace-for-ai) and [dtctl](https://github.com/dynatrace-oss/dtctl) are Apache-2.0 licensed.
+Skills and prompts sourced from [dynatrace-for-ai](https://github.com/Dynatrace/dynatrace-for-ai) and [dtctl](https://github.com/Dynatrace/dtctl) are Apache-2.0 licensed.

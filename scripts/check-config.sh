@@ -75,4 +75,10 @@ for section in "Full Read-Only MCP" "Core Incident Analysis"; do
     || fail "docs/PERMISSIONS.md section '$section' is missing or lists no scopes"
 done
 
+# setup.sh installs the dtctl binary; the lock pins the dtctl skill. They must be the same release.
+setup_dtctl=$(sed -n 's/^MIN_DTCTL_VERSION="\(.*\)"$/\1/p' setup.sh)
+lock_dtctl=$(jq -r '.imports[] | select(.id == "dtctl-skill") | .ref' upstream-sources.lock.json)
+[[ "v$setup_dtctl" == "$lock_dtctl" ]] \
+  || fail "setup.sh installs dtctl $setup_dtctl but the lock pins the dtctl skill at $lock_dtctl"
+
 echo "Config checks passed"

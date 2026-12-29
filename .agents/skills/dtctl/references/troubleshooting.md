@@ -35,8 +35,6 @@ dtctl auth status --plain
 
 **Note:** Always use `--token "$TOKEN"` directly. Stdin piping does not work reliably and stores corrupted values in the keychain.
 
-**Headless Linux (v0.42.0+):** with no Secret Service available, dtctl asks once whether to store tokens in a file (mode 0600) and remembers the answer. It never prompts in CI, non-TTY runs, `--agent` mode, or when `DTCTL_TOKEN_STORAGE` is set. `dtctl auth status` and `dtctl doctor` report the store actually in use.
-
 ## Teardown
 
 To remove a context and the credential it created, in one step:
@@ -96,7 +94,9 @@ fetch logs | filter status == "ERROR"
 
 Quote-free everywhere: put the DQL in a file and run `dtctl query -f query.dql`.
 
-If a Windows user reports empty results, have them re-run with `-vv` and compare the `BODY:` query against what they typed — missing quotes confirm the shell, not the query, is at fault.
+If a Windows user reports empty results, have them re-run with `-vv` and compare
+the `BODY:` query against what they typed — missing quotes confirm the shell,
+not the query, is at fault.
 
 ### 401/403 Authentication Errors
 ```bash
@@ -108,23 +108,12 @@ dtctl auth status --plain
 
 # Check the token's scopes for a command without running it
 dtctl <verb> <resource> [args] --check-scopes
-dtctl commands "<verb> <resource>" --required-scopes
 ```
 
 > **Note:** `dtctl auth whoami` is not a connectivity check. It hits the platform
 > metadata API and needs an OAuth/JWT token with `app-engine:apps:run`; a plain API
 > token or read-scoped platform token returns a spurious 403 here even though read
 > access works. Confirm connectivity with a real `dtctl get`/`dtctl query`.
-
-A 403 on `lookup`, connections, or anomaly detectors names the actual reason instead of a bare 403, distinguishing "the OAuth scope was not granted" from "the scope is granted but no IAM policy allows it on this object" (different problems, different fixes).
-
-### 400 Errors Include Details
-When the API rejects a request with 400, dtctl appends `error.details` (field paths and constraint violations) after the generic top-level message:
-```
-Before:  API error (400): Invalid request.
-After:   API error (400): Invalid request. - {"tasks":["noop -> position -> y: Input should be greater than or equal to 1"]}
-```
-If anything parses dtctl error text with a regex, expect a trailing JSON blob after the message on 400s.
 
 ### Wrong Tenant
 ```bash

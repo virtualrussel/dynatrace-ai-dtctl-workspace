@@ -3,20 +3,23 @@
   "imports": [
     {
       "id": "dynatrace-for-ai-skills",
+      "ref": "v13.0.0",
       "repository": "https://github.com/Dynatrace/dynatrace-for-ai.git",
-      "commit": "7b281cfd442f43f9225cc8a58bdfacc561873d0a",
+      "commit": "9d989322e1a9e9d84535322335b9a751ca3bfdee",
       "source": "skills",
       "destination": ".agents/skills",
       "policy": "exact",
       "exclude": [
         "dtctl"
       ],
-      "aggregateSha256": "7adb478bbd4a01a6d06f1f72757c597336abcdaa575dca2bfe58c08db1601625",
+      "aggregateSha256": "7dc829c0421af4970d454e10746294d86bf3f03fbf41732f1d70464fac064123",
       "inventory": [
         "dt-alerting",
         "dt-app-dashboards",
         "dt-app-notebooks",
         "dt-dql-essentials",
+        "dt-extension-development",
+        "dt-extension-plan",
         "dt-js-runtime",
         "dt-migration",
         "dt-obs-analytics",
@@ -55,13 +58,13 @@
     },
     {
       "id": "dynatrace-for-ai-prompts",
+      "ref": "v13.0.0",
       "repository": "https://github.com/Dynatrace/dynatrace-for-ai.git",
-      "commit": "7b281cfd442f43f9225cc8a58bdfacc561873d0a",
+      "commit": "9d989322e1a9e9d84535322335b9a751ca3bfdee",
       "source": "prompts",
       "destination": ".github/prompts",
       "policy": "exact-mapped",
-      "patch": "upstream-patches/prompts-claude-agent-aliases.patch",
-      "aggregateSha256": "5c2094d4a0064f3236c97fa90d9a290fc3a1d4af7f0ecfe77d6fc8406185ee19",
+      "aggregateSha256": "a5a2cf7f9c3fda635979faf62804a782acc1fcdc6f048237ad7a5dd814aa3346",
       "files": [
         {
           "source": "dt-daily-standup.prompt.md",
@@ -91,13 +94,13 @@
     },
     {
       "id": "dtctl-skill",
-      "repository": "https://github.com/dynatrace-oss/dtctl.git",
-      "commit": "f095867bea86aa8317c780d78b07a3d6fc59c641",
+      "ref": "v0.51.0",
+      "repository": "https://github.com/Dynatrace/dtctl.git",
+      "commit": "a9abf281feb8c58dab073ab6d2dccfa2f9d0032f",
       "source": "skills/dtctl",
       "destination": ".agents/skills/dtctl",
-      "policy": "patched",
-      "patch": "upstream-patches/dtctl-v0.49.0.patch",
-      "aggregateSha256": "0fb9b3c0843ee98d8e429c1d8811d0e9a1b948942de9b0fd306e52ceb3650217"
+      "policy": "exact",
+      "aggregateSha256": "7455386f79ef8d641f8f7eda01af72209ddf3824f45246c3998c27100d1fab81"
     }
   ],
   "compatibilityLinks": {
